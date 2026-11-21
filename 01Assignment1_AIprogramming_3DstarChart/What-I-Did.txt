@@ -14,13 +14,21 @@
  Feature 4 : Unit tests                 branch feature-unit-tests
              DONE - 18 tests passing, merged into main (section 8)
  Feature 5 : Movement (Helix Toolkit)   branch feature-movement
-             IN PROGRESS - mouse rotate/zoom/pan working (section 9);
-             flying, commit, pull request and merge still to do
+             DONE - mouse rotate/zoom/pan, merged into main (section 9)
+ Feature 6 : Flying to the Sun          branch feature-flying
+             IN PROGRESS - automatic flight working (section 10);
+             commit, pull request and merge still to do
 
 
 --------------------------------------------------------------------------------
  1. WHICH TOOL DID WHAT
 --------------------------------------------------------------------------------
+ Summary: the local LLM (Gemma) wrote the first drafts and was wrong in
+ every feature. Claude Code (a cloud AI assistant) reviewed those drafts, wrote
+ the fixes and ran the checks. I chose the tasks, wrote and sent the prompts,
+ read the results, committed and merged. Every fix below is tagged
+ [Claude Code fix, reviewed by me] so it is clear which parts it wrote.
+
  Me
    - Created the WPF project and the Git repo, the feature branches, and made
      the commits, pushes and merges (GitHub Desktop).
@@ -61,8 +69,9 @@
  Gemma got wrong (found in review): no namespace, no default values for Name
  and Spect (CS8618 nullable warnings), no summaries, no units, Spect unexplained.
 
- Fix: corrected Star.cs written by Claude Code (namespace _3DstarChart,
- string.Empty defaults, XML summaries, parsec units). Commit 160b2d4.
+ Fix [Claude Code fix, reviewed by me]: corrected Star.cs (namespace
+ _3DstarChart, string.Empty defaults, XML summaries, parsec units).
+ Commit 160b2d4.
 
 
 --------------------------------------------------------------------------------
@@ -118,7 +127,7 @@
    (The header skip and the 37-column index map were already right, unlike
    the lecturer's example, which had 12 and the wrong indices.)
 
- 3.5 Fixed StarCollection.cs (written by Claude Code, reviewed by me)
+ 3.5 Fixed StarCollection.cs [Claude Code fix, reviewed by me]
    - namespace _3DstarChart; constructor StarCollection(string filePath)
    - Name from column 6; quotes removed from names and spect
    - TryParse with InvariantCulture; rows with wrong column count or bad
@@ -218,7 +227,7 @@
      ones: LookDirection, UpDirection, NearPlaneDistance, FarPlaneDistance.
      The light was moved inside a ModelVisual3D. Window background set to
      black (the window was white by default, as the brief also notes).
-   - The corrected XAML was written by Claude Code, reviewed by me.
+   - Corrected XAML: [Claude Code fix, reviewed by me].
    - Result: dotnet build 0 warnings, 0 errors. The app starts and opens a
      black MainWindow (nothing to see yet: no stars are drawn).
    - Camera: Position (0,0,100) looking down -Z, field of view 45. Units are
@@ -242,7 +251,7 @@
           which returns IReadOnlyList<Star>
        5. a diffuse-only material would leave the side facing away from the
           light black, so stars would look dark on one side
-   - Corrected StarModelFactory.cs (written by Claude Code, reviewed by me):
+   - Corrected StarModelFactory.cs [Claude Code fix, reviewed by me]:
        * namespace _3DstarChart; takes IEnumerable<Star>
        * builds ONE sphere mesh by hand (8 slices x 6 stacks) and shares it
          between all 499 stars, with one shared material per colour
@@ -297,7 +306,7 @@
    5. The reply was cut off mid-line, so the test had no assertion and could
       never fail. The test class was never saved as a file.
 
- 8.4 Fix (written by Claude Code, reviewed by me)
+ 8.4 Fix [Claude Code fix, reviewed by me]
    - Restored the working StarModelFactory.cs from commit 5b92cb4.
    - Wrote StarModelFactoryTests.cs: one [Theory] with 12 cases - my five
      (G2V yellow, M5Ve red, blank white, null white, k0 orange) plus O blue,
@@ -341,7 +350,7 @@
    Good ideas kept: the four checks themselves (499 stars, Sol first, no
    quotes, missing file throws).
 
-   Fix (written by Claude Code, reviewed by me)
+   Fix [Claude Code fix, reviewed by me]
    - Removed the invalid using; build the path from AppContext.BaseDirectory.
      The CSV is already copied to the test output folder (the main project's
      Copy to Output Directory flows through the project reference).
@@ -393,7 +402,7 @@
       so one line had to be added.
    6. The reply was cut off.
 
- 9.4 Fix (written by Claude Code, reviewed by me)
+ 9.4 Fix [Claude Code fix, reviewed by me]
    - Added the helix xmlns line; replaced Viewport3D with
      helix:HelixViewport3D (IsRotationEnabled, IsZoomEnabled, IsPanEnabled,
      ShowViewCube=False); camera through HelixViewport3D.Camera with
@@ -409,3 +418,59 @@
    - Try it myself in Visual Studio (F5) and keep a screenshot.
    - Commit, push, pull request and merge into main.
    - Flying (brief step 8): animate the camera towards the Sun.
+
+
+--------------------------------------------------------------------------------
+ 10. FEATURE 6 - FLYING TO THE SUN (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-flying (created from main)
+
+ 10.1 Prompt to Gemma (brief step 8, "Can I animate it towards the Sun without
+      pressing anything?"), with the real names and limits
+   "read 3DstarChart/MainWindow.xaml Can I animate the camera towards the Sun
+   without pressing anything? The camera is the PerspectiveCamera named
+   MainCamera inside the HelixViewport3D named StarViewport. Start at Position
+   0,0,100 and fly it smoothly towards the Sun at 0,0,0 over about 6 seconds.
+   Use only real WPF and HelixToolkit.Wpf members. Give me only the new method
+   for MainWindow.xaml.cs and one line to call it, and use namespace
+   _3DstarChart."
+
+ 10.2 What Gemma did
+   It produced NO answer. Its reply was a long loop of "no, wait, that does not
+   exist" that never reached any code. It also got facts wrong:
+     - it kept saying a Point3D cannot be animated (WPF has Point3DAnimation);
+     - it said ModelVisual3D has no Transform (it does);
+     - it thought PerspectiveCamera might have PositionX/Y/Z (it does not);
+     - it never found HelixToolkit's own animated camera move.
+   Lesson noted for the log: the small local model gets stuck in loops on
+   questions about WPF/Helix members, and it cannot be trusted to know what
+   exists.
+
+ 10.3 What I did instead [Claude Code, reviewed by me]
+   - Checked HelixToolkit.Wpf 3.1.2 directly: CameraHelper.LookAt(camera,
+     target, newLookDirection, newUpDirection, animationTime) exists. This is
+     the animated camera move the lecturer's brief used.
+   - MainWindow.xaml.cs: added a method FlyToSun() that calls it with the Sun
+     at (0,0,0), a look direction of 5 parsecs, and 6000 ms; called once the
+     window has loaded (Loaded event). Constants FlightDurationMilliseconds and
+     FlightEndDistance replace magic numbers (as the brief asks later).
+   - I stop 5 parsecs from the Sun instead of at (0,0,0): flying to the exact
+     centre would put the camera inside the Sun sphere.
+   - The camera ends looking at the Sun, so mouse rotation still turns the
+     view around the Sun.
+
+ 10.4 Result
+   - dotnet build: 0 warnings, 0 errors. Tests: 18 passed.
+   - Claude Code started the app and took screenshots at 2 s, 5 s and 11 s with
+     no mouse input: the chart starts wide, the stars grow as the camera
+     approaches, and it finishes close to the yellow Sun.
+
+ 10.5 Things I noticed (for the next steps, as the brief also does)
+   - All stars get big as the camera approaches. The brief says real stars
+     would stay points of light and only the Sun should grow.
+   - Close up, the spheres show flat facets (8 slices x 6 stacks).
+   - Stars outside the view are still not shown; no star names yet.
+
+ Still to do in this feature
+   - Run it myself in Visual Studio (F5) and keep a screenshot.
+   - Commit, push, pull request and merge into main.

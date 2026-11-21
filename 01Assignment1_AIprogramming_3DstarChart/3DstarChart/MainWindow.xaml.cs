@@ -6,8 +6,10 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using HelixToolkit.Wpf;
 
 namespace _3DstarChart
 {
@@ -16,6 +18,10 @@ namespace _3DstarChart
     /// </summary>
     public partial class MainWindow : Window
     {
+        // Flight to the Sun. Units are parsecs, like the star data.
+        private const double FlightDurationMilliseconds = 6000;
+        private const double FlightEndDistance = 5;
+
         private readonly StarCollection _starChart;
 
         public MainWindow()
@@ -28,6 +34,24 @@ namespace _3DstarChart
 
             // Draw the stars. The drawing code lives in StarModelFactory.
             StarVisual.Content = new StarModelFactory().CreateStarModelGroup(_starChart.GetStars());
+
+            // Start the flight once the window is on screen.
+            Loaded += (sender, e) => FlyToSun();
+        }
+
+        /// <summary>
+        /// Moves the camera smoothly towards the Sun without any key presses.
+        /// It stops <see cref="FlightEndDistance"/> parsecs away, still looking at the Sun,
+        /// so the Sun stays in view and the mouse rotates around it.
+        /// </summary>
+        private void FlyToSun()
+        {
+            Point3D sun = new Point3D(0, 0, 0);
+            Vector3D lookDirection = new Vector3D(0, 0, -FlightEndDistance);
+            Vector3D upDirection = new Vector3D(0, 1, 0);
+
+            // Helix animates the camera position and look direction together.
+            CameraHelper.LookAt(MainCamera, sun, lookDirection, upDirection, FlightDurationMilliseconds);
         }
     }
 }
