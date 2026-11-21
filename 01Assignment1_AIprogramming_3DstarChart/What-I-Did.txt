@@ -8,8 +8,10 @@
  Feature 1 : Star class                 branch feature-create-star-class
              DONE - committed, pushed, merged into main
  Feature 2 : StarCollection + CSV data  branch feature-create-starCollection-class
-             CODE WORKING and pushed - pull request and merge into main
-             still to do
+             DONE - merged into main
+ Feature 3 : 3D viewport + drawing stars branch feature-3d-viewport
+             IN PROGRESS - step 1 (empty Viewport3D, camera, light) done;
+             drawing the stars not started (see section 7)
 
 
 --------------------------------------------------------------------------------
@@ -158,7 +160,7 @@
    above).
  - Commit 093e4b4 "Fix StarCollection and restore corrected Star class" is
    pushed. README.md now describes the project.
- - Not done yet: pull request and merge into main.
+ - Feature 2 was merged into main (pull request done).
 
 
 --------------------------------------------------------------------------------
@@ -174,6 +176,12 @@
    StarCollection. It also first claimed Gemma "was asked to add summaries and
    didn't"; the log shows it was only asked to explain them in chat.
  - My own mistake: I assumed "uppercase" meant ID. Decision: keep Id.
+ - Feature 3 (viewport) - Gemma's XAML did not build: wrong x:Class
+   ("3DstarChart.MainWindow", a name cannot start with a digit), invented WPF
+   properties (LookAt, Up, NearClipDistance, FarClipDistance) and a light
+   placed directly inside Viewport3D. Its C# used SphereGeometry3D and
+   new Color(255,255,255), neither of which exist in WPF, and its loop would
+   draw only the last star. I again typed "read" instead of "/read".
 
 
 --------------------------------------------------------------------------------
@@ -186,3 +194,37 @@
  Note     : LM Studio truncates long prompts and replies, so the generated code
             and the full prompts are in screenshots / chat history, not the log.
             Claude Code's work is not in this log (different tool).
+
+
+--------------------------------------------------------------------------------
+ 7. FEATURE 3 - 3D VIEWPORT (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-3d-viewport (created from main after feature 2 was merged)
+
+ Step 1 - add the Viewport3D (brief step 6)
+   - Prompt to Gemma: "read 3DstarChart/MainWindow.xaml How do I add a
+     Viewport3D with a PerspectiveCamera to this WPF window so I can draw 3D
+     points?"  (typed "read" without the slash, so the file was not attached)
+   - Gemma's answer failed to build (see section 5 for the errors). Claude Code
+     tested it in a throwaway copy of the project: pasted as-is it gives
+     MC6027 (invalid x:Class); with my own Window header kept and only
+     Gemma's Grid, it gives MC3072 (property LookAt does not exist).
+   - As the lecturer advises, I kept my own <Window ...> header and only used
+     the Grid part, with the invented properties replaced by the real WPF
+     ones: LookDirection, UpDirection, NearPlaneDistance, FarPlaneDistance.
+     The light was moved inside a ModelVisual3D. Window background set to
+     black (the window was white by default, as the brief also notes).
+   - The corrected XAML was written by Claude Code, reviewed by me.
+   - Result: dotnet build 0 warnings, 0 errors. The app starts and opens a
+     black MainWindow (nothing to see yet: no stars are drawn).
+   - Camera: Position (0,0,100) looking down -Z, field of view 45. Units are
+     parsecs, so the nearest stars are only a few units from the Sun.
+
+ Still to do in this feature
+   - Step 2: draw the stars from StarCollection. Prompt for this one thing
+     only, and ask the AI to put the drawing code in its own class (not in
+     MainWindow.xaml.cs), as the brief says.
+   - Check star colours by spectral class (data has values like G2V, M5Ve, so
+     match on the first letter, not the whole string).
+   - Add summaries and unit tests; commit after each working step; pull
+     request and merge into main.
