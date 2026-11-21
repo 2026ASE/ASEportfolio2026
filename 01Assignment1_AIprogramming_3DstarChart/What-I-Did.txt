@@ -1,0 +1,90 @@
+================================================================================
+ 3D STAR CHART - WHAT I DID
+================================================================================
+ Task    : Create the Star class
+ Branch  : feature-create-star-class
+ Commit  : 160b2d4 "Add Star class with namespace, XML summaries and non-null defaults"
+ Status  : Committed locally, not pushed
+ File    : 3DstarChart/Star.cs
+ Date    : 21 November 2026
+
+
+--------------------------------------------------------------------------------
+ 1. TOOLS USED
+--------------------------------------------------------------------------------
+ - Local LLM : Gemma 4 12B QAT (google/gemma-4-12b-qat), run through LM Studio
+ - Server    : LM Studio local server, http://localhost:1234
+ - Editor    : Visual Studio (prompts sent through the AI assistant)
+ - Project   : WPF, .NET 10, <Nullable>enable</Nullable>, root namespace _3DstarChart
+
+
+--------------------------------------------------------------------------------
+ 2. PROMPTS SENT TO THE LLM (from the server log)
+--------------------------------------------------------------------------------
+ Time      Prompt                                                   Result
+ --------  -------------------------------------------------------  ------------
+ 18:00:57  "create a class to store data for stars ... uppercase    Star class,
+           variable names with setters and getters"                 8 properties
+ 18:01:42  "can you summariese the methods ?"                       Explanation
+                                                                    in chat only
+ 18:23:59  "//create a class to store data for stars ..."           Re-run with a
+           (different system prompt: "AI Studio inside Visual       // prefix
+           Studio")
+ 18:24:18  Original prompt again                                    Re-run
+
+ The 18:01 follow-up asked for an explanation of the code. It did not change
+ the code, so the class file still had no summary comments.
+
+
+--------------------------------------------------------------------------------
+ 3. REVIEW OF GEMMA'S OUTPUT
+--------------------------------------------------------------------------------
+ What it got right
+   [x] All 8 properties with the correct names and types:
+       Id, Name, Distance, X, Y, Z, Magnitude, Spect
+   [x] Used auto-properties { get; set; } instead of separate Set methods
+   [x] Read "uppercase" as PascalCase (Id, Name). I kept "Id" rather than "ID".
+
+ Problems found
+   [ ] No namespace - class was in the global namespace
+   [ ] Name and Spect had no default value - CS8618 nullable warnings
+   [ ] No XML summary comments
+   [ ] No units - nothing said distance/coordinates are in parsecs
+   [ ] Spect unexplained - it is the spectral type (O, B, A, F, G, K, M)
+
+
+--------------------------------------------------------------------------------
+ 4. FIXES I MADE
+--------------------------------------------------------------------------------
+   - Wrapped the class in namespace _3DstarChart (the project root namespace)
+   - Set Name and Spect to = string.Empty (removes the nullable warnings)
+   - Added XML summary comments to the class and all 8 properties
+   - Documented Distance, X, Y, Z as parsecs
+   - Documented Magnitude as apparent magnitude (lower = brighter)
+   - Documented Spect as the spectral type, with an example ("G2V")
+
+
+--------------------------------------------------------------------------------
+ 5. VERIFICATION
+--------------------------------------------------------------------------------
+   dotnet build  ->  Build succeeded. 0 Warning(s), 0 Error(s)
+
+
+--------------------------------------------------------------------------------
+ 6. EVIDENCE - LOCAL LLM SERVER LOGS
+--------------------------------------------------------------------------------
+ Location : C:\Users\BATSAL\.lmstudio\server-logs\2026-11\
+ Files    : 2026-11-17.1.log, 2026-11-18.1.log, 2026-11-21.1.log
+ Used for : 2026-11-21.1.log (this task)
+
+ What the log shows
+   - Server started on port 1234 at 18:00:43
+   - Model loaded: gemma-4-12B-it-QAT-Q4_0.gguf
+   - Every request to POST /v1/chat/completions, with model and parameters
+     (temperature 0.7, max_tokens 2048)
+   - Speed: about 70-75 tokens/second; first reply 614 tokens in about 7.1 s
+   - All requests finished streaming with no errors
+
+ Note: LM Studio truncates long prompts and replies in the log. It proves the
+ model was called and when, but not the full text. The full prompts and the
+ generated code are in the screenshots / chat history.
