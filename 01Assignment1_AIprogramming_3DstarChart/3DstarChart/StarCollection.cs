@@ -1,57 +1,142 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Globalization;
 using System.IO;
 
-public class StarCollection
+namespace _3DstarChart
 {
-    private List<Star> _stars = new List<Star>();
-
-    public List<Star> GetStars()
+    /// <summary>
+    /// Loads star records from a HYG-format CSV file and stores them as
+    /// <see cref="Star"/> objects.
+    /// </summary>
+    public class StarCollection
     {
-        return _stars;
-    }
+        // Zero-based column positions in the HYG v42 CSV (37 columns per row).
+        private const int ExpectedColumnCount = 37;
+        private const int IdColumn = 0;
+        private const int NameColumn = 6;       // proper
+        private const int DistanceColumn = 9;   // dist (parsecs)
+        private const int MagnitudeColumn = 13; // mag
+        private const int SpectColumn = 15;     // spect
+        private const int XColumn = 17;
+        private const int YColumn = 18;
+        private const int ZColumn = 19;
 
-    public void LoadFromCsv(string filePath)
-    {
-        _stars.Clear();
-        string[] lines = File.ReadAllLines(filePath);
+        private readonly List<Star> _stars = new List<Star>();
 
-        // Skip header if it exists, assuming first line is header
-        // If no header, remove the 'i' in 'lines.Skip(1)'
-        foreach (string line in lines.Skip(1))
+        /// <summary>
+        /// Creates the collection and immediately loads the star catalogue.
+        /// </summary>
+        /// <param name="filePath">Path to the HYG-format CSV file.</param>
+        /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+        public StarCollection(string filePath)
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            LoadFromCsv(filePath);
+        }
 
+        /// <summary>
+        /// Gets the number of data rows that were skipped during the last load
+        /// because they were blank or could not be read.
+        /// </summary>
+        public int SkippedRowCount { get; private set; }
+
+        /// <summary>
+        /// Gets the stars loaded from the CSV file.
+        /// </summary>
+        /// <returns>A read-only view of the loaded stars.</returns>
+        public IReadOnlyList<Star> GetStars()
+        {
+            return _stars;
+        }
+
+        /// <summary>
+        /// Reads the CSV file and replaces any stars already stored.
+        /// The first line is treated as a header and skipped. Rows that do not
+        /// have 37 columns or contain unreadable numbers are skipped and counted
+        /// in <see cref="SkippedRowCount"/>.
+        /// </summary>
+        /// <param name="filePath">Path to the HYG-format CSV file.</param>
+        /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+        public void LoadFromCsv(string filePath)
+        {
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException("Star catalogue not found.", filePath);
+            }
+
+            _stars.Clear();
+            SkippedRowCount = 0;
+
+            // Skip(1) drops the header row.
+            foreach (string line in File.ReadLines(filePath).Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                Star? star = ParseLine(line);
+                if (star == null)
+                {
+                    SkippedRowCount++;
+                }
+                else
+                {
+                    _stars.Add(star);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Converts one CSV line into a <see cref="Star"/>.
+        /// </summary>
+        /// <returns>The star, or null if the line cannot be read.</returns>
+        private static Star? ParseLine(string line)
+        {
             string[] values = line.Split(',');
 
-            // Mapping based on the provided order:
-            // id(0), hip(1), hd(2), hr(3), gl(4), bf(5), proper(6), ra(7), dec(8), 
-            // dist(9), pmra(10), pmdec(11), rv(12), mag(13), absmag(14), spect(15), 
-            // ci(16), x(17), y(18), z(19), vx(20), vy(21), vz(22), rarad(23), 
-            // decrad(24), pmrarad(25), pmdecrad(26), bayer(27), flam(28), 
-            // con(29), comp(30), comp_primary(31), base(32), lum(33), 
-            // var(34), var_min(35), var_max(36)
-
-            try
+            if (values.Length != ExpectedColumnCount)
             {
-                Star star = new Star
-                {
-                    Id = int.Parse(values[0]),
-                    Name = values[3], // hr
-                    Distance = double.Parse(values[9]), // dist
-                    X = double.Parse(values[17]), // x
-                    Y = double.Parse(values[18]), // y
-                    Z = double.Parse(values[19]), // z
-                    Magnitude = double.Parse(values[13]), // mag
-                    Spect = values[15] // spect
-                };
+                return null;
+            }
 
-                _stars.Add(star);
-            }
-            catch (Exception ex)
+            if (!int.TryParse(values[IdColumn], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) ||
+                !TryParseDouble(values[DistanceColumn], out double distance) ||
+                !TryParseDouble(values[MagnitudeColumn], out double magnitude) ||
+                !TryParseDouble(values[XColumn], out double x) ||
+                !TryParseDouble(values[YColumn], out double y) ||
+                !TryParseDouble(values[ZColumn], out double z))
             {
-                Console.WriteLine($"Error parsing line: {ex.Message}");
+                return null;
             }
+
+            return new Star
+            {
+                Id = id,
+                Name = Clean(values[NameColumn]),
+                Distance = distance,
+                X = x,
+                Y = y,
+                Z = z,
+                Magnitude = magnitude,
+                Spect = Clean(values[SpectColumn])
+            };
+        }
+
+        /// <summary>
+        /// Parses a number using the invariant culture so a decimal point always
+        /// works, whatever the computer's regional settings are.
+        /// </summary>
+        private static bool TryParseDouble(string text, out double value)
+        {
+            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
+
+        /// <summary>
+        /// Removes surrounding whitespace and the double quotes the CSV puts
+        /// around some text values.
+        /// </summary>
+        private static string Clean(string text)
+        {
+            return text.Trim().Trim('"');
         }
     }
 }

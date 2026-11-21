@@ -16,9 +16,15 @@ namespace _3DstarChart
     /// </summary>
     public partial class MainWindow : Window
     {
+        private readonly StarCollection _starChart;
+
         public MainWindow()
         {
             InitializeComponent();
+
+            // The CSV is copied next to the exe (see Copy to Output Directory).
+            string csvPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "starchart.csv");
+            _starChart = new StarCollection(csvPath);
         }
     }
 }
