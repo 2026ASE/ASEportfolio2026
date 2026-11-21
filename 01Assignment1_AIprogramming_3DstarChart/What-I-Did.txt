@@ -12,9 +12,10 @@
  Feature 3 : 3D viewport + drawing stars branch feature-3d-viewport
              DONE - merged into main (see section 7)
  Feature 4 : Unit tests                 branch feature-unit-tests
-             IN PROGRESS - test project, GetColor tests and StarCollection
-             tests done (18 passing); pull request and merge still to do
-             (section 8)
+             DONE - 18 tests passing, merged into main (section 8)
+ Feature 5 : Movement (Helix Toolkit)   branch feature-movement
+             IN PROGRESS - mouse rotate/zoom/pan working (section 9);
+             flying, commit, pull request and merge still to do
 
 
 --------------------------------------------------------------------------------
@@ -353,3 +354,58 @@
      FileNotFoundException from both the constructor and LoadFromCsv.
    - Result: 18 tests pass in total (12 GetColor + 6 StarCollection),
      0 failed; build 0 warnings, 0 errors.
+
+
+--------------------------------------------------------------------------------
+ 9. FEATURE 5 - MOVEMENT WITH HELIX TOOLKIT (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-movement (created from main)
+
+ 9.1 Prompt to Gemma (this time with more constraints, "read" still without
+     the slash)
+   "read 3DstarChart/MainWindow.xaml How do I move around or rotate in this
+   WPF 3D scene? I want to use the mouse to rotate and zoom the view of my
+   stars. Use HelixToolkit.Wpf. Replace the Viewport3D with HelixViewport3D
+   and keep the existing StarVisual and light. Keep my existing <Window ...>
+   header and namespace _3DstarChart exactly as they are, and give me only
+   the new <Grid> part. Use only real WPF and HelixToolkit properties. Do not
+   write any C# code yet."
+
+ 9.2 Setup problems (mine)
+   - I was still on main when I installed the package, and the package was not
+     in 3DstarChart.csproj. Claude Code created feature-movement and added
+     HelixToolkit.Wpf 3.1.2 to the main project only (not the tests).
+
+ 9.3 Errors in Gemma's answer
+   1. LookAt, Up, FarClipDistance, NearClipDistance on PerspectiveCamera - not
+      WPF properties. This is the same mistake as in feature 3, even though I
+      told it to use only real properties. The real ones are LookDirection,
+      UpDirection, NearPlaneDistance, FarPlaneDistance.
+   2. The camera was placed as a bare child of HelixViewport3D; it must be
+      set through the Camera property (<helix:HelixViewport3D.Camera>).
+   3. A DirectionalLight placed directly in the viewport; a light must sit
+      inside a ModelVisual3D (same mistake as before).
+   4. IsRotateEnabled - does not exist; the real property is IsRotationEnabled
+      (found by checking the HelixToolkit.Wpf assembly, the build gave MC3072).
+      IsPanEnabled and IsZoomEnabled are real.
+   5. It could not keep the header "exactly as is": HelixViewport3D needs the
+      line xmlns:helix="http://helix-toolkit.org/wpf" in the <Window> header,
+      so one line had to be added.
+   6. The reply was cut off.
+
+ 9.4 Fix (written by Claude Code, reviewed by me)
+   - Added the helix xmlns line; replaced Viewport3D with
+     helix:HelixViewport3D (IsRotationEnabled, IsZoomEnabled, IsPanEnabled,
+     ShowViewCube=False); camera through HelixViewport3D.Camera with
+     LookDirection 0,0,-100 so the view turns around the Sun; StarVisual and
+     the light (inside a ModelVisual3D) kept.
+   - Build: 0 warnings, 0 errors. Tests: 18 passed.
+   - Claude Code started the app and used the mouse wheel and a right-button
+     drag, taking screenshots: the wheel enlarged the stars and the drag
+     turned the view, so the mouse control works. Helix defaults: right-drag
+     rotates, wheel zooms, middle-drag or Shift + right-drag pans.
+
+ Still to do in this feature
+   - Try it myself in Visual Studio (F5) and keep a screenshot.
+   - Commit, push, pull request and merge into main.
+   - Flying (brief step 8): animate the camera towards the Sun.

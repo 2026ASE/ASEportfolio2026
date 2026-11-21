@@ -4,21 +4,29 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:_3DstarChart"
+        xmlns:helix="http://helix-toolkit.org/wpf"
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800" Background="Black">
     <Grid>
-        <Viewport3D x:Name="StarViewport">
-            <Viewport3D.Camera>
+        <!-- HelixViewport3D adds mouse control: right-drag rotates, wheel zooms,
+             middle-drag (or Shift + right-drag) pans. -->
+        <helix:HelixViewport3D x:Name="StarViewport"
+                               IsRotationEnabled="True"
+                               IsZoomEnabled="True"
+                               IsPanEnabled="True"
+                               ShowViewCube="False">
+            <!-- The camera looks at the Sun (0,0,0), so the view rotates around it -->
+            <helix:HelixViewport3D.Camera>
                 <PerspectiveCamera x:Name="MainCamera"
                                    Position="0,0,100"
-                                   LookDirection="0,0,-1"
+                                   LookDirection="0,0,-100"
                                    UpDirection="0,1,0"
                                    NearPlaneDistance="0.1"
                                    FarPlaneDistance="10000"
                                    FieldOfView="45" />
-            </Viewport3D.Camera>
+            </helix:HelixViewport3D.Camera>
 
-            <!-- Container the stars will be added to later -->
+            <!-- Container the stars are added to -->
             <ModelVisual3D x:Name="StarVisual" />
 
             <!-- Light (must sit inside a ModelVisual3D) -->
@@ -27,6 +35,6 @@
                     <DirectionalLight Color="White" Direction="-1,-1,-1" />
                 </ModelVisual3D.Content>
             </ModelVisual3D>
-        </Viewport3D>
+        </helix:HelixViewport3D>
     </Grid>
 </Window>
