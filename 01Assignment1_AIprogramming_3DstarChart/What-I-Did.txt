@@ -8,7 +8,8 @@
  Feature 1 : Star class                 branch feature-create-star-class
              DONE - committed, pushed, merged into main
  Feature 2 : StarCollection + CSV data  branch feature-create-starCollection-class
-             CODE WORKING - needs final commit, pull request and merge
+             CODE WORKING and pushed - pull request and merge into main
+             still to do
 
 
 --------------------------------------------------------------------------------
@@ -130,8 +131,19 @@
        "Proxima Centauri": dist 1.2959, M5Ve
        still 499 stars when the culture is de-DE (decimal comma)
        a missing file throws FileNotFoundException
-   - Still to do by me: run the app in Visual Studio with a breakpoint after
-     the StarCollection line, step once and screenshot the 499 stars.
+   - Claude Code also built the whole app into a temporary folder and started
+     the real exe: it ran and opened the (blank) MainWindow, so the
+     StarCollection constructor and the CSV load succeed at start-up.
+   - I ran the app from Visual Studio (F5): the blank MainWindow opened with
+     no error.
+   - Still to do by me: check the count in the debugger (breakpoint after the
+     StarCollection line, F10, Immediate Window: _starChart.GetStars().Count,
+     expect 499) and keep a screenshot as evidence. Not done yet, so the
+     499 above comes from Claude Code's test, not from my debugger.
+   - Visual Studio's designer added an unwanted Grid HorizontalAlignment/Width
+     change to MainWindow.xaml when I clicked in the design view; I discarded
+     it. I also pasted the test command into MainWindow.xaml.cs by mistake and
+     put the line back.
 
 
 --------------------------------------------------------------------------------
@@ -144,7 +156,9 @@
    StarCollection code (only the data, csproj and log).
  - Commit 8221463 regenerated Star.cs and lost the corrected version (fixed
    above).
- - Not done yet: final commit, pull request and merge into main.
+ - Commit 093e4b4 "Fix StarCollection and restore corrected Star class" is
+   pushed. README.md now describes the project.
+ - Not done yet: pull request and merge into main.
 
 
 --------------------------------------------------------------------------------
