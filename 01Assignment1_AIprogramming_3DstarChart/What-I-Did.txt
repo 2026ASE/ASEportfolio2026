@@ -1,61 +1,76 @@
 ================================================================================
  3D STAR CHART - WHAT I DID
 ================================================================================
- Task    : Create the Star class
- Branch  : feature-create-star-class
- Commit  : 160b2d4 "Add Star class with namespace, XML summaries and non-null defaults"
- Status  : Committed locally, not pushed
- File    : 3DstarChart/Star.cs
+ Module  : ASE - AI Programming with Visual Studio (3D star chart)
  Date    : 21 November 2026
+ Repo    : 3D-Star-Main  (WPF, .NET 10, <Nullable>enable</Nullable>)
+
+ Feature 1 : Star class                 branch feature-create-star-class
+             DONE - committed, pushed, merged into main
+ Feature 2 : StarCollection + CSV data  branch feature-create-starCollection-class
+             IN PROGRESS - data prepared, class not written yet
 
 
 --------------------------------------------------------------------------------
- 1. TOOLS USED
+ 1. WHICH TOOL DID WHAT
 --------------------------------------------------------------------------------
- - Local LLM : Gemma 4 12B QAT (google/gemma-4-12b-qat), run through LM Studio
- - Server    : LM Studio local server, http://localhost:1234
- - Editor    : Visual Studio (prompts sent through the AI assistant)
- - Project   : WPF, .NET 10, <Nullable>enable</Nullable>, root namespace _3DstarChart
+ I used three things and I want the log to be clear about who did each job.
+
+ Me
+   - Created the WPF project and the Git repo, created the feature branches,
+     committed, pushed and merged (GitHub Desktop).
+   - Sent the prompts to the local LLM from Visual Studio.
+   - Decided what to do next, using the lecturer's brief as the plan.
+
+ Local LLM - Gemma 4 12B QAT (google/gemma-4-12b-qat) in LM Studio
+   - Wrote the first draft of the Star class.
+   - Server: http://localhost:1234, no cloud involved.
+
+ Claude Code (cloud AI assistant, used from the terminal / Visual Studio)
+   - Reviewed Gemma's Star class and listed the errors.
+   - Wrote the corrected Star.cs (namespace, XML summaries, defaults, units).
+   - Built the project and made commit 160b2d4.
+   - Extracted the HYG data, built the cut-down CSV and added the .csproj
+     rule to copy it to the output folder (feature 2).
+   - Wrote and updated this log from the facts in the repo and the LM Studio
+     server log.
+   The summaries in Star.cs were therefore written by Claude Code, NOT by the
+   AI Studio "Add Summary" command the lecturer's brief describes.
 
 
 --------------------------------------------------------------------------------
- 2. PROMPTS SENT TO THE LLM (from the server log)
+ 2. FEATURE 1 - STAR CLASS
 --------------------------------------------------------------------------------
+ 2.1 Prompts sent to Gemma (from the LM Studio server log)
+
  Time      Prompt                                                   Result
  --------  -------------------------------------------------------  ------------
  18:00:57  "create a class to store data for stars ... uppercase    Star class,
            variable names with setters and getters"                 8 properties
  18:01:42  "can you summariese the methods ?"                       Explanation
                                                                     in chat only
- 18:23:59  "//create a class to store data for stars ..."           Re-run with a
-           (different system prompt: "AI Studio inside Visual       // prefix
-           Studio")
+ 18:23:59  "//create a class to store data for stars ..."           Re-run with
+           (system prompt: "AI Studio inside Visual Studio")        a // prefix
  18:24:18  Original prompt again                                    Re-run
 
- The 18:01 follow-up asked for an explanation of the code. It did not change
- the code, so the class file still had no summary comments.
+ The 18:01 follow-up asked Gemma to explain the code. It did not change the
+ code, so the class still had no summary comments. I then committed Gemma's
+ version as "Update Star.cs" (1d336be).
 
-
---------------------------------------------------------------------------------
- 3. REVIEW OF GEMMA'S OUTPUT
---------------------------------------------------------------------------------
- What it got right
+ 2.2 What Gemma got right
    [x] All 8 properties with the correct names and types:
        Id, Name, Distance, X, Y, Z, Magnitude, Spect
-   [x] Used auto-properties { get; set; } instead of separate Set methods
+   [x] Auto-properties { get; set; } rather than separate Set methods
    [x] Read "uppercase" as PascalCase (Id, Name). I kept "Id" rather than "ID".
 
- Problems found
-   [ ] No namespace - class was in the global namespace
+ 2.3 Problems found in Gemma's output (found by Claude Code's review)
+   [ ] No namespace - the class was in the global namespace
    [ ] Name and Spect had no default value - CS8618 nullable warnings
    [ ] No XML summary comments
    [ ] No units - nothing said distance/coordinates are in parsecs
    [ ] Spect unexplained - it is the spectral type (O, B, A, F, G, K, M)
 
-
---------------------------------------------------------------------------------
- 4. FIXES I MADE
---------------------------------------------------------------------------------
+ 2.4 Fixes (written by Claude Code, reviewed and accepted by me)
    - Wrapped the class in namespace _3DstarChart (the project root namespace)
    - Set Name and Spect to = string.Empty (removes the nullable warnings)
    - Added XML summary comments to the class and all 8 properties
@@ -63,28 +78,77 @@
    - Documented Magnitude as apparent magnitude (lower = brighter)
    - Documented Spect as the spectral type, with an example ("G2V")
 
+ 2.5 Result
+   - dotnet build: 0 Warning(s), 0 Error(s)
+   - Commit 160b2d4 "Add Star class with namespace, XML summaries and non-null
+     defaults", then 1f29def (this log). Pushed. The branch and main point at
+     the same commit, so the class is in main.
+
 
 --------------------------------------------------------------------------------
- 5. VERIFICATION
+ 3. FEATURE 2 - STARCOLLECTION (IN PROGRESS)
 --------------------------------------------------------------------------------
-   dotnet build  ->  Build succeeded. 0 Warning(s), 0 Error(s)
+ Branch: feature-create-starCollection-class (created from main)
+
+ Done so far
+   - Downloaded hygdata_v42.csv.gz (full HYG database, 119,626 stars).
+   - Claude Code extracted it and checked the header: 37 columns.
+   - Column positions confirmed, 0-based:
+       id=0  proper(name)=6  dist=9  mag=13  spect=15  x=17  y=18  z=19
+   - Cut the data down to the 499 named stars, as the lecturer's brief does:
+     3DstarChart/Data/starchart.csv (header + 499 rows, Sol first, 152 KB).
+   - Added a rule to 3DstarChart.csproj to copy Data\starchart.csv to the
+     output folder (Copy if newer). Confirmed it appears in
+     bin\Debug\net10.0-windows\Data\. Build: 0 warnings, 0 errors.
+   - Not committed yet.
+
+ Still to do
+   - Send the StarCollection prompt to the local LLM (/read Star.cs first).
+   - Review the output myself. Known mistakes from the brief to check for:
+       * checks the line has 12 values instead of 37
+       * does not skip the header row
+       * wrong column numbers (off by one)
+       * leaves out Spect
+   - Give the class a constructor that takes the CSV path.
+   - Test in MainWindow.xaml.cs with a breakpoint: expect 499 stars, Sol first.
+   - Commit, open a pull request, merge into main.
 
 
 --------------------------------------------------------------------------------
- 6. EVIDENCE - LOCAL LLM SERVER LOGS
+ 4. AI MISTAKES AND FRUSTRATIONS LOG
+--------------------------------------------------------------------------------
+ (The brief says to document these.)
+
+ - Gemma ignored the namespace and nullable settings (no namespace, CS8618).
+ - Gemma did not add summaries when I asked it to "summariese the methods". It
+   explained them in chat instead of changing the code.
+ - I used the wrong way to add the summaries at first. The brief uses
+   AI Studio > Add Summary; I asked in chat.
+ - My own mistake: I assumed "uppercase" meant ID. Gemma used Id. Decision:
+   keep Id unless the lecturer wants ID.
+ - Claude Code's first plan suggested a class called StarLoader. The brief
+   specifies StarCollection with a constructor, so that plan was wrong.
+ - Claude Code's first notes said Gemma "was asked to add summaries and
+   didn't". The server log shows the prompt only asked it to summarise in
+   chat. Corrected above.
+
+
+--------------------------------------------------------------------------------
+ 5. EVIDENCE - LOCAL LLM SERVER LOGS
 --------------------------------------------------------------------------------
  Location : C:\Users\BATSAL\.lmstudio\server-logs\2026-11\
  Files    : 2026-11-17.1.log, 2026-11-18.1.log, 2026-11-21.1.log
- Used for : 2026-11-21.1.log (this task)
+ Used for : 2026-11-21.1.log (feature 1)
 
  What the log shows
    - Server started on port 1234 at 18:00:43
    - Model loaded: gemma-4-12B-it-QAT-Q4_0.gguf
    - Every request to POST /v1/chat/completions, with model and parameters
      (temperature 0.7, max_tokens 2048)
-   - Speed: about 70-75 tokens/second; first reply 614 tokens in about 7.1 s
+   - Speed about 70-75 tokens/second; first reply 614 tokens in about 7.1 s
    - All requests finished streaming with no errors
 
  Note: LM Studio truncates long prompts and replies in the log. It proves the
- model was called and when, but not the full text. The full prompts and the
- generated code are in the screenshots / chat history.
+ model was called and when, but not the full text. The full text is in the
+ screenshots / chat history.
+ Claude Code's work is not in this log (it is a different tool).
