@@ -10,8 +10,9 @@
  Feature 2 : StarCollection + CSV data  branch feature-create-starCollection-class
              DONE - merged into main
  Feature 3 : 3D viewport + drawing stars branch feature-3d-viewport
-             IN PROGRESS - step 1 (empty Viewport3D, camera, light) done;
-             drawing the stars not started (see section 7)
+             IN PROGRESS - step 1 (Viewport3D) and step 2 (stars drawn by
+             StarModelFactory) done; unit tests, pull request and merge
+             still to do (see section 7)
 
 
 --------------------------------------------------------------------------------
@@ -220,11 +221,42 @@
    - Camera: Position (0,0,100) looking down -Z, field of view 45. Units are
      parsecs, so the nearest stars are only a few units from the Sun.
 
+ Step 2 - draw the stars (StarModelFactory)
+   - Prompt to Gemma (again "read" without the slash): write a class
+     StarModelFactory that takes a list of Star objects and returns a
+     Model3DGroup with one small sphere per star, coloured by the first letter
+     of Spect, not in MainWindow, namespace _3DstarChart.
+   - Gemma kept the drawing code out of MainWindow, as asked, and its colour
+     logic (first letter, blank -> white) was fine. I committed its file as-is
+     (fc10693), but it did not build (4+ errors).
+   - Errors in Gemma's StarModelFactory.cs:
+       1. namespace 3DstarChart - invalid, a name cannot start with a digit
+          (same mistake as the XAML; my prompt said _3DstarChart and it still
+          used the digit-first name)
+       2. SphereGeometry3D does not exist in WPF (WPF has no built-in sphere)
+       3. new Brush(color) - Brush is abstract; needs SolidColorBrush
+       4. parameter type List<Star> does not match StarCollection.GetStars(),
+          which returns IReadOnlyList<Star>
+       5. a diffuse-only material would leave the side facing away from the
+          light black, so stars would look dark on one side
+   - Corrected StarModelFactory.cs (written by Claude Code, reviewed by me):
+       * namespace _3DstarChart; takes IEnumerable<Star>
+       * builds ONE sphere mesh by hand (8 slices x 6 stacks) and shares it
+         between all 499 stars, with one shared material per colour
+       * material = diffuse + emissive so every star is bright
+       * radius and sphere detail are named constants (radius 0.5 parsec)
+       * GetColor(spect) is public static so it can be unit tested
+       * XAML-side: MainWindow.xaml.cs calls
+         StarVisual.Content = new StarModelFactory().CreateStarModelGroup(...)
+   - Result: dotnet build 0 warnings, 0 errors. Claude Code started the app
+     and captured the window: about 500 coloured spheres in perspective around
+     the Sun, with red (M), yellow (G), orange (K), white and blue-white stars.
+     Stars outside the camera's view are cut off for now (movement is a later
+     feature), and 3C 273 (100000 parsecs) is beyond the far clip distance so
+     it is not drawn.
+
  Still to do in this feature
-   - Step 2: draw the stars from StarCollection. Prompt for this one thing
-     only, and ask the AI to put the drawing code in its own class (not in
-     MainWindow.xaml.cs), as the brief says.
-   - Check star colours by spectral class (data has values like G2V, M5Ve, so
-     match on the first letter, not the whole string).
-   - Add summaries and unit tests; commit after each working step; pull
-     request and merge into main.
+   - Look at it myself in Visual Studio (F5) and keep a screenshot.
+   - Add summaries (AI Studio > Add Summary) and unit tests, for example for
+     StarModelFactory.GetColor and for StarCollection.
+   - Pull request and merge into main.

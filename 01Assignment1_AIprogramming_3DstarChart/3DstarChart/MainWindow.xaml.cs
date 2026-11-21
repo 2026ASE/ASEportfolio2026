@@ -25,6 +25,9 @@ namespace _3DstarChart
             // The CSV is copied next to the exe (see Copy to Output Directory).
             string csvPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "starchart.csv");
             _starChart = new StarCollection(csvPath);
+
+            // Draw the stars. The drawing code lives in StarModelFactory.
+            StarVisual.Content = new StarModelFactory().CreateStarModelGroup(_starChart.GetStars());
         }
     }
 }
