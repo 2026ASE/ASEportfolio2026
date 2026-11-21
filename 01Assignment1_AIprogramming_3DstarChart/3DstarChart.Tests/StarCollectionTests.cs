@@ -1,70 +1,76 @@
-﻿using System;
-using System.IO;
-using System.Linq;
-using Xunit;
-using 3DstarChart;
+﻿using System.IO;
 
 namespace _3DstarChart.Tests
 {
+    /// <summary>
+    /// Tests that <see cref="StarCollection"/> reads Data/starchart.csv correctly.
+    /// The CSV is copied next to the test assembly by the main project's
+    /// "Copy to Output Directory" setting.
+    /// </summary>
     public class StarCollectionTests
     {
-        private const string ValidFilePath = "Data/starchart.csv";
+        private static readonly string ValidFilePath =
+            Path.Combine(AppContext.BaseDirectory, "Data", "starchart.csv");
 
         [Fact]
-        public void LoadFromCsv_LoadsCorrectNumberOfStars()
+        public void Constructor_LoadsAll499Stars()
         {
-            // Arrange
-            var collection = new StarCollection();
+            StarCollection collection = new StarCollection(ValidFilePath);
 
-            // Act
-            collection.LoadFromCsv(ValidFilePath);
-            var stars = collection.GetStars();
-
-            // Assert
-            Assert.Equal(499, stars.Count);
+            Assert.Equal(499, collection.GetStars().Count);
+            Assert.Equal(0, collection.SkippedRowCount);
         }
 
         [Fact]
-        public void LoadFromCsv_FirstStarIsSol()
+        public void FirstStar_IsSol()
         {
-            // Arrange
-            var collection = new StarCollection();
+            StarCollection collection = new StarCollection(ValidFilePath);
 
-            // Act
-            collection.LoadFromCsv(ValidFilePath);
-            var stars = collection.GetStars();
+            Star first = collection.GetStars()[0];
 
-            // Assert
-            Assert.False(stars.IsEmpty);
-            Assert.Equal("Sol", stars[0].Name);
+            Assert.Equal("Sol", first.Name);
+            Assert.Equal(0, first.Id);
+            Assert.Equal("G2V", first.Spect);
         }
 
         [Fact]
-        public void LoadFromCsv_NoNamesContainQuotes()
+        public void NoNameOrSpectContainsAQuoteCharacter()
         {
-            // Arrange
-            var collection = new StarCollection();
+            StarCollection collection = new StarCollection(ValidFilePath);
 
-            // Act
-            collection.LoadFromCsv(ValidFilePath);
-            var stars = collection.GetStars();
-
-            // Assert
-            foreach (var star in stars)
+            Assert.All(collection.GetStars(), star =>
             {
                 Assert.DoesNotContain("\"", star.Name);
-            }
+                Assert.DoesNotContain("\"", star.Spect);
+            });
         }
 
         [Fact]
-        public void LoadFromCsv_ThrowsFileNotFoundException_WhenFileDoesNotExist()
+        public void QuotedNameInCsv_IsLoadedWithoutQuotes()
         {
-            // Arrange
-            var collection = new StarCollection();
-            string nonExistentPath = "Data/non_existent_file.csv";
+            // "Shimu" is written with quote marks in the CSV.
+            StarCollection collection = new StarCollection(ValidFilePath);
 
-            // Act & Assert
-            Assert.Throws<FileNotFoundException>(() => collection.LoadFromCsv(nonExistentPath));
+            Star shimu = collection.GetStars().First(star => star.Name == "Shimu");
+
+            Assert.Equal("K1II", shimu.Spect);
+        }
+
+        [Fact]
+        public void Constructor_ThrowsFileNotFoundException_WhenFileIsMissing()
+        {
+            string missing = Path.Combine(AppContext.BaseDirectory, "Data", "does_not_exist.csv");
+
+            Assert.Throws<FileNotFoundException>(() => new StarCollection(missing));
+        }
+
+        [Fact]
+        public void LoadFromCsv_ThrowsFileNotFoundException_WhenFileIsMissing()
+        {
+            StarCollection collection = new StarCollection(ValidFilePath);
+            string missing = Path.Combine(AppContext.BaseDirectory, "Data", "does_not_exist.csv");
+
+            Assert.Throws<FileNotFoundException>(() => collection.LoadFromCsv(missing));
         }
     }
 }

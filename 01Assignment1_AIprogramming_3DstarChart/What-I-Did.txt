@@ -12,8 +12,9 @@
  Feature 3 : 3D viewport + drawing stars branch feature-3d-viewport
              DONE - merged into main (see section 7)
  Feature 4 : Unit tests                 branch feature-unit-tests
-             IN PROGRESS - test project and GetColor tests done; tests for
-             StarCollection, pull request and merge still to do (section 8)
+             IN PROGRESS - test project, GetColor tests and StarCollection
+             tests done (18 passing); pull request and merge still to do
+             (section 8)
 
 
 --------------------------------------------------------------------------------
@@ -312,3 +313,43 @@
      output folder.
    - Add summaries (AI Studio > Add Summary) where missing.
    - Commit, pull request, merge into main.
+
+ 8.5 StarCollection tests
+   Prompt to Gemma (again "read" without the slash):
+   "read 3DstarChart/StarCollection.cs Write xUnit tests for StarCollection
+   using the file Data/starchart.csv. Check that it loads 499 stars, the
+   first star is named Sol, no name contains a quote character, and a missing
+   file throws FileNotFoundException. Use namespace _3DstarChart.Tests."
+   Gemma created 3DstarChart.Tests/StarCollectionTests.cs; I committed it
+   unedited as 8825ab3 ("Create StarCollectionTests.cs") so the fixes show as
+   their own diff.
+
+   Errors in Gemma's test file
+   1. using 3DstarChart; - invalid, a name cannot start with a digit (the
+      namespace line below it was correct, so it contradicted itself).
+   2. new StarCollection() - there is no parameterless constructor; the class
+      takes the CSV path.
+   3. stars.IsEmpty - IReadOnlyList<Star> has no IsEmpty (compile error).
+   4. The path "Data/starchart.csv" is relative to the working directory, so
+      it is not reliable when tests run; it must be built from
+      AppContext.BaseDirectory.
+   5. Its own reasoning said the name comes from column 3 (hr). That is the
+      old draft of StarCollection, not my current file, so it again did not
+      see the real code. The build stopped at the first syntax error, so the
+      later errors only appear one by one.
+   Good ideas kept: the four checks themselves (499 stars, Sol first, no
+   quotes, missing file throws).
+
+   Fix (written by Claude Code, reviewed by me)
+   - Removed the invalid using; build the path from AppContext.BaseDirectory.
+     The CSV is already copied to the test output folder (the main project's
+     Copy to Output Directory flows through the project reference).
+   - Use the real constructor (path argument), replace the non-existent
+     IsEmpty with a direct check on the first star, and use Assert.All for the
+     quote check.
+   - 6 tests: 499 stars and 0 skipped rows; first star is Sol (id 0, G2V);
+     no quote characters in any name or spectral type; "Shimu" (written with
+     quotes in the CSV) loads without them; a missing file throws
+     FileNotFoundException from both the constructor and LoadFromCsv.
+   - Result: 18 tests pass in total (12 GetColor + 6 StarCollection),
+     0 failed; build 0 warnings, 0 errors.
