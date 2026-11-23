@@ -4,8 +4,9 @@ using System.IO;
 namespace _3DstarChart
 {
     /// <summary>
-    /// Loads star records from a HYG-format CSV file and stores them as
-    /// <see cref="Star"/> objects.
+    /// Loads star records from one or more HYG-format CSV files and stores them
+    /// as <see cref="Star"/> objects. A star that appears in more than one file
+    /// (same HYG id) is stored only once.
     /// </summary>
     public class StarCollection
     {
@@ -21,25 +22,37 @@ namespace _3DstarChart
         private const int ZColumn = 19;
 
         private readonly List<Star> _stars = new List<Star>();
+        private readonly HashSet<int> _ids = new HashSet<int>();
 
         /// <summary>
-        /// Creates the collection and immediately loads the star catalogue.
+        /// Creates the collection and immediately loads the star catalogues.
+        /// The files are read in the order given, so the first file's stars come first.
         /// </summary>
-        /// <param name="filePath">Path to the HYG-format CSV file.</param>
-        /// <exception cref="FileNotFoundException">The file does not exist.</exception>
-        public StarCollection(string filePath)
+        /// <param name="filePaths">Paths to one or more HYG-format CSV files.</param>
+        /// <exception cref="FileNotFoundException">A file does not exist.</exception>
+        public StarCollection(params string[] filePaths)
         {
-            LoadFromCsv(filePath);
+            foreach (string filePath in filePaths)
+            {
+                AddFromCsv(filePath);
+            }
         }
 
         /// <summary>
-        /// Gets the number of data rows that were skipped during the last load
-        /// because they were blank or could not be read.
+        /// Gets the number of data rows that could not be read (wrong number of
+        /// columns or unreadable numbers) since the collection was created or
+        /// last reloaded with <see cref="LoadFromCsv"/>.
         /// </summary>
         public int SkippedRowCount { get; private set; }
 
         /// <summary>
-        /// Gets the stars loaded from the CSV file.
+        /// Gets the number of rows that were ignored because a star with the same
+        /// id had already been loaded (for example when two files overlap).
+        /// </summary>
+        public int DuplicateRowCount { get; private set; }
+
+        /// <summary>
+        /// Gets the stars loaded so far.
         /// </summary>
         /// <returns>A read-only view of the loaded stars.</returns>
         public IReadOnlyList<Star> GetStars()
@@ -48,10 +61,7 @@ namespace _3DstarChart
         }
 
         /// <summary>
-        /// Reads the CSV file and replaces any stars already stored.
-        /// The first line is treated as a header and skipped. Rows that do not
-        /// have 37 columns or contain unreadable numbers are skipped and counted
-        /// in <see cref="SkippedRowCount"/>.
+        /// Reads one CSV file and replaces any stars already stored.
         /// </summary>
         /// <param name="filePath">Path to the HYG-format CSV file.</param>
         /// <exception cref="FileNotFoundException">The file does not exist.</exception>
@@ -63,7 +73,28 @@ namespace _3DstarChart
             }
 
             _stars.Clear();
+            _ids.Clear();
             SkippedRowCount = 0;
+            DuplicateRowCount = 0;
+
+            AddFromCsv(filePath);
+        }
+
+        /// <summary>
+        /// Reads one CSV file and adds its stars to those already stored.
+        /// The first line is treated as a header and skipped. Rows that do not
+        /// have 37 columns or contain unreadable numbers are counted in
+        /// <see cref="SkippedRowCount"/>; stars whose id is already stored are
+        /// counted in <see cref="DuplicateRowCount"/> and not added again.
+        /// </summary>
+        /// <param name="filePath">Path to the HYG-format CSV file.</param>
+        /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+        public void AddFromCsv(string filePath)
+        {
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException("Star catalogue not found.", filePath);
+            }
 
             // Skip(1) drops the header row.
             foreach (string line in File.ReadLines(filePath).Skip(1))
@@ -77,6 +108,10 @@ namespace _3DstarChart
                 if (star == null)
                 {
                     SkippedRowCount++;
+                }
+                else if (!_ids.Add(star.Id))
+                {
+                    DuplicateRowCount++;
                 }
                 else
                 {
@@ -131,8 +166,7 @@ namespace _3DstarChart
         }
 
         /// <summary>
-        /// Removes surrounding whitespace and the double quotes the CSV puts
-        /// around some text values.
+        /// Removes surrounding whitespace and any double quotes around a text value.
         /// </summary>
         private static string Clean(string text)
         {

@@ -16,7 +16,9 @@
  Feature 5 : Movement (Helix Toolkit)   branch feature-movement
              DONE - mouse rotate/zoom/pan, merged into main (section 9)
  Feature 6 : Flying to the Sun          branch feature-flying
-             IN PROGRESS - automatic flight working (section 10);
+             DONE - merged into main (section 10)
+ Feature 7 : Two star files together    branch feature-both-datasets
+             IN PROGRESS - loads 2,411 stars from both files (section 11);
              commit, pull request and merge still to do
 
 
@@ -470,6 +472,67 @@
      would stay points of light and only the Sun should grow.
    - Close up, the spheres show flat facets (8 slices x 6 stacks).
    - Stars outside the view are still not shown; no star names yet.
+
+ Still to do in this feature
+   - Run it myself in Visual Studio (F5) and keep a screenshot.
+   - Commit, push, pull request and merge into main.
+
+
+--------------------------------------------------------------------------------
+ 11. FEATURE 7 - USE BOTH STAR FILES (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-both-datasets (created from main with my data changes carried
+ over)
+
+ 11.1 What I did
+   - I replaced Data/starchart.csv with a new version and added a second file,
+     Data/bigstarchart.csv, then asked for the app to use both.
+   - No prompt to Gemma this time: I asked Claude Code directly. [Claude Code,
+     reviewed by me]
+
+ 11.2 What the two files contain (Claude Code checked them)
+   - starchart.csv: 499 stars, all with names, now sorted by distance, with no
+     quote marks (the old file had 38 quoted names). Sol first. 2 stars have no
+     spectral type. Distances go up to 100000 parsecs (the quasar 3C 273).
+   - bigstarchart.csv: the 2,000 nearest stars (0 to 20.5 parsecs). Only 88
+     have a name; 1,912 have none; 150 have no spectral type.
+   - Both: every row has 37 columns, no duplicate ids inside a file.
+   - 88 stars are in both files and every compared field is identical, so
+     loading both gives 2,411 distinct stars (matched by HYG id).
+
+ 11.3 Changes
+   - StarCollection.cs: the constructor now takes one or more file paths
+     (params string[]), so the old one-path call still works. New AddFromCsv
+     adds a file's stars to the ones already loaded and skips any star whose id
+     is already there; LoadFromCsv still replaces everything. New property
+     DuplicateRowCount counts the skipped duplicates. Files are read in the
+     order given, so Sol stays first.
+   - 3DstarChart.csproj: copy every Data\*.csv to the output folder (it only
+     copied starchart.csv before).
+   - MainWindow.xaml.cs: loads starchart.csv and bigstarchart.csv together; the
+     file names are constants.
+   - StarCollectionTests.cs rewritten: 11 tests (23 in total with the 12
+     colour tests): each file alone, both together (2,411 stars, 88
+     duplicates, 0 skipped), Sol first, far named stars and near unnamed stars
+     both present, AddFromCsv versus LoadFromCsv, missing file throws. The
+     quote-removal test now builds its own small CSV, because the new
+     starchart.csv no longer has any quotes to test.
+   - README.md updated for the new data.
+
+ 11.4 Result
+   - dotnet build 0 warnings, 0 errors. Tests: 23 passed, 0 failed.
+   - Claude Code started the app and took screenshots during the flight: a
+     dense cloud of mostly red and yellow nearby stars with the far named stars
+     scattered around it, and the flight to the Sun still works.
+
+ 11.5 Things I noticed
+   - 1,912 of the 2,411 stars have no name, so any star labels will need the
+     naming rule from the brief (constellation + order) or a different source.
+   - Stars are still all the same size (0.5 parsec), so the nearby cloud is
+     crowded and close-up spheres are huge; this is the "only the Sun should
+     grow" step still to do.
+   - I also moved the evidence screenshots out of the Screen-Shots folder; the
+     README and log still mention that folder.
 
  Still to do in this feature
    - Run it myself in Visual Studio (F5) and keep a screenshot.

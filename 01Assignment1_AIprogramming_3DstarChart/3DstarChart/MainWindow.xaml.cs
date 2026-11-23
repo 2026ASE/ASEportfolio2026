@@ -22,15 +22,21 @@ namespace _3DstarChart
         private const double FlightDurationMilliseconds = 6000;
         private const double FlightEndDistance = 5;
 
+        // The two star files. Both are used; a star in both is loaded once.
+        private const string NamedStarsFile = "starchart.csv";     // 499 stars that have names
+        private const string NearbyStarsFile = "bigstarchart.csv"; // the 2000 nearest stars
+
         private readonly StarCollection _starChart;
 
         public MainWindow()
         {
             InitializeComponent();
 
-            // The CSV is copied next to the exe (see Copy to Output Directory).
-            string csvPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "starchart.csv");
-            _starChart = new StarCollection(csvPath);
+            // The CSVs are copied next to the exe (see Copy to Output Directory).
+            string dataFolder = System.IO.Path.Combine(AppContext.BaseDirectory, "Data");
+            _starChart = new StarCollection(
+                System.IO.Path.Combine(dataFolder, NamedStarsFile),
+                System.IO.Path.Combine(dataFolder, NearbyStarsFile));
 
             // Draw the stars. The drawing code lives in StarModelFactory.
             StarVisual.Content = new StarModelFactory().CreateStarModelGroup(_starChart.GetStars());
