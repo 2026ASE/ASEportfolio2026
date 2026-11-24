@@ -62,6 +62,17 @@
                         Also label stars that have no proper name, using their catalogue name.
                     </CheckBox.ToolTip>
                 </CheckBox>
+
+                <TextBlock Text="Filter" Foreground="#FF9AA0B5" Margin="0,16,0,4" />
+                <CheckBox x:Name="HideUnnamedCheckBox" Margin="0,2"
+                          Checked="OptionChanged" Unchecked="OptionChanged">
+                    <TextBlock Text="Hide stars without a proper name" Foreground="White"
+                               TextWrapping="Wrap" Width="200" />
+                    <CheckBox.ToolTip>
+                        Only show the stars that have a name such as Sirius or Barnard's Star.
+                    </CheckBox.ToolTip>
+                </CheckBox>
+                <TextBlock x:Name="StarCountText" Foreground="#FF9AA0B5" Margin="0,8,0,0" />
             </StackPanel>
         </Border>
     </Grid>

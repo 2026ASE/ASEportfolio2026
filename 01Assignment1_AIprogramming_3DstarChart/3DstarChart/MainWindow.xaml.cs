@@ -42,6 +42,7 @@ namespace _3DstarChart
             // Draw the stars and their names. The drawing code lives in StarChartRenderer.
             _renderer = new StarChartRenderer(_starChart.GetStars(), StarVisual, LabelVisual);
             _renderer.Refresh();
+            ShowStarCount();
 
             // Start the flight once the window is on screen.
             Loaded += (sender, e) => FlyToSun();
@@ -61,7 +62,17 @@ namespace _3DstarChart
 
             _renderer.ShowNames = ShowNamesCheckBox.IsChecked == true;
             _renderer.ShowCatalogueNames = CatalogueNamesCheckBox.IsChecked == true;
+            _renderer.HideStarsWithoutProperName = HideUnnamedCheckBox.IsChecked == true;
             _renderer.Refresh();
+            ShowStarCount();
+        }
+
+        /// <summary>
+        /// Shows how many stars are drawn out of the total, e.g. "Showing 499 of 2411 stars".
+        /// </summary>
+        private void ShowStarCount()
+        {
+            StarCountText.Text = $"Showing {_renderer.VisibleStars.Count} of {_starChart.GetStars().Count} stars";
         }
 
         /// <summary>
