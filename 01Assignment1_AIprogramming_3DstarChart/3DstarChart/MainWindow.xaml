@@ -46,9 +46,36 @@
         </helix:HelixViewport3D>
 
         <!-- Options panel -->
-        <Border Grid.Column="1" Width="250" Padding="12" Background="#FF14141C">
+        <Border Grid.Column="1" Width="340" Padding="12" Background="#FF14141C">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <TextBlock Text="Star chart" Foreground="White" FontSize="18" FontWeight="Bold" />
+
+                <!-- Local stars: the stars nearest to the one we are at. Click one to fly there. -->
+                <TextBlock Text="Local stars" Foreground="#FF9AA0B5" Margin="0,16,0,4" />
+                <TextBlock x:Name="CurrentStarText" Foreground="White" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
+                    <TextBlock Text="Show nearest" Foreground="White" VerticalAlignment="Center" />
+                    <ComboBox x:Name="LocalCountComboBox" Width="60" Margin="8,0,0,0"
+                              SelectedIndex="0" SelectionChanged="LocalCountChanged">
+                        <ComboBoxItem Content="5" />
+                        <ComboBoxItem Content="10" />
+                    </ComboBox>
+                </StackPanel>
+                <ListView x:Name="LocalStarsList" Background="#FF1E1E2A" Foreground="White"
+                          BorderThickness="0" SelectionMode="Single"
+                          SelectionChanged="LocalStarSelected">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Star" Width="105" DisplayMemberBinding="{Binding Name}" />
+                            <GridViewColumn Header="Distance" Width="60" DisplayMemberBinding="{Binding DistanceText}" />
+                            <GridViewColumn Header="Bearing" Width="55" DisplayMemberBinding="{Binding BearingText}" />
+                            <GridViewColumn Header="Path" Width="50" DisplayMemberBinding="{Binding PathText}" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+                <TextBlock Text="Click a star to fly to it. Bearing: 0-360° from +X towards +Y. Path: -90° to +90° above/below the x-y plane."
+                           Foreground="#FF9AA0B5" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
 
                 <TextBlock Text="Names" Foreground="#FF9AA0B5" Margin="0,16,0,4" />
                 <CheckBox x:Name="ShowNamesCheckBox" Content="Show names" IsChecked="True"
@@ -81,6 +108,7 @@
                 <TextBlock Foreground="White" LineHeight="20" TextWrapping="Wrap"
                            Text="Right-drag : rotate&#10;Wheel : zoom&#10;Middle-drag : pan" />
             </StackPanel>
+          </ScrollViewer>
         </Border>
     </Grid>
 </Window>
