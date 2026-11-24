@@ -125,6 +125,40 @@ namespace _3DstarChart
                     _stars.Add(star);
                 }
             }
+
+            MakeNamesUnique();
+        }
+
+        /// <summary>
+        /// Two stars of a pair can share a name (for example "61 Cygni", or "p Eridani"
+        /// in the data). Tells them apart by adding " A", " B", ... with the brightest
+        /// star first, the way astronomers label the parts of a multiple system.
+        /// </summary>
+        private void MakeNamesUnique()
+        {
+            IEnumerable<IGrouping<string, Star>> groups = _stars
+                .GroupBy(star => CatalogueNamer.GetName(star));
+
+            foreach (IGrouping<string, Star> group in groups)
+            {
+                List<Star> members = group.OrderBy(star => star.Magnitude).ToList();
+
+                for (int i = 0; i < members.Count; i++)
+                {
+                    if (members.Count == 1)
+                    {
+                        members[i].Name = group.Key;
+                    }
+                    else if (i < 26)
+                    {
+                        members[i].Name = group.Key + " " + (char)('A' + i);
+                    }
+                    else
+                    {
+                        members[i].Name = group.Key + " " + (i + 1);
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -152,10 +186,9 @@ namespace _3DstarChart
 
             string properName = Clean(values[NameColumn]);
 
-            return new Star
+            Star star = new Star
             {
                 Id = id,
-                Name = properName,
                 ProperName = properName,
                 Distance = distance,
                 X = x,
@@ -171,6 +204,10 @@ namespace _3DstarChart
                 Hipparcos = Clean(values[HipparcosColumn]),
                 HarvardRevised = Clean(values[HarvardRevisedColumn])
             };
+
+            // Every star gets a name: its proper name, or a catalogue name made from its designations.
+            star.Name = CatalogueNamer.GetName(star);
+            return star;
         }
 
         /// <summary>
