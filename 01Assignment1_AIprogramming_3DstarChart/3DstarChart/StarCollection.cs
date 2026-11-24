@@ -13,6 +13,10 @@ namespace _3DstarChart
         // Zero-based column positions in the HYG v42 CSV (37 columns per row).
         private const int ExpectedColumnCount = 37;
         private const int IdColumn = 0;
+        private const int HipparcosColumn = 1;  // hip
+        private const int HenryDraperColumn = 2; // hd
+        private const int HarvardRevisedColumn = 3; // hr
+        private const int GlieseColumn = 4;     // gl
         private const int NameColumn = 6;       // proper
         private const int DistanceColumn = 9;   // dist (parsecs)
         private const int MagnitudeColumn = 13; // mag
@@ -20,6 +24,9 @@ namespace _3DstarChart
         private const int XColumn = 17;
         private const int YColumn = 18;
         private const int ZColumn = 19;
+        private const int BayerColumn = 27;     // bayer
+        private const int FlamsteedColumn = 28; // flam
+        private const int ConstellationColumn = 29; // con
 
         private readonly List<Star> _stars = new List<Star>();
         private readonly HashSet<int> _ids = new HashSet<int>();
@@ -143,16 +150,26 @@ namespace _3DstarChart
                 return null;
             }
 
+            string properName = Clean(values[NameColumn]);
+
             return new Star
             {
                 Id = id,
-                Name = Clean(values[NameColumn]),
+                Name = properName,
+                ProperName = properName,
                 Distance = distance,
                 X = x,
                 Y = y,
                 Z = z,
                 Magnitude = magnitude,
-                Spect = Clean(values[SpectColumn])
+                Spect = Clean(values[SpectColumn]),
+                Bayer = Clean(values[BayerColumn]),
+                Flamsteed = Clean(values[FlamsteedColumn]),
+                Constellation = Clean(values[ConstellationColumn]),
+                Gliese = Clean(values[GlieseColumn]),
+                HenryDraper = Clean(values[HenryDraperColumn]),
+                Hipparcos = Clean(values[HipparcosColumn]),
+                HarvardRevised = Clean(values[HarvardRevisedColumn])
             };
         }
 

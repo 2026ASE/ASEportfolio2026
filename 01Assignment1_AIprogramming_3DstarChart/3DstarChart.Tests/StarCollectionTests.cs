@@ -45,6 +45,19 @@ namespace _3DstarChart.Tests
         }
 
         [Fact]
+        public void CatalogueFields_AreReadFromTheCsv()
+        {
+            StarCollection collection = new StarCollection(NamedStarsPath);
+
+            Star proxima = collection.GetStars().First(star => star.ProperName == "Proxima Centauri");
+
+            Assert.True(proxima.HasProperName);
+            Assert.Equal("Gl 551", proxima.Gliese);
+            Assert.Equal("Cen", proxima.Constellation);
+            Assert.Equal("70890", proxima.Hipparcos);
+        }
+
+        [Fact]
         public void NamedStarsFile_EveryStarHasAName()
         {
             StarCollection collection = new StarCollection(NamedStarsPath);
