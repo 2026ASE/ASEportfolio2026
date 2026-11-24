@@ -73,6 +73,13 @@
                     </CheckBox.ToolTip>
                 </CheckBox>
                 <TextBlock x:Name="StarCountText" Foreground="#FF9AA0B5" Margin="0,8,0,0" />
+
+                <TextBlock Text="Keyboard" Foreground="#FF9AA0B5" Margin="0,16,0,4" />
+                <TextBlock Foreground="White" LineHeight="20" TextWrapping="Wrap"
+                           Text="W / S : zoom in / out&#10;A / D : pan left / right&#10;Q / E : pan down / up&#10;Arrow keys : look around&#10;Shift : bigger steps&#10;Home : fly back to the Sun" />
+                <TextBlock Text="Mouse" Foreground="#FF9AA0B5" Margin="0,12,0,4" />
+                <TextBlock Foreground="White" LineHeight="20" TextWrapping="Wrap"
+                           Text="Right-drag : rotate&#10;Wheel : zoom&#10;Middle-drag : pan" />
             </StackPanel>
         </Border>
     </Grid>

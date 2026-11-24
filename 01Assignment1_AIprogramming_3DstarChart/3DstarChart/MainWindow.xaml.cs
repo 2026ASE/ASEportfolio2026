@@ -28,6 +28,10 @@ namespace _3DstarChart
 
         private readonly StarCollection _starChart;
         private readonly StarChartRenderer _renderer;
+        private readonly CameraController _cameraController;
+
+        // True while a camera flight is animating; the keys are ignored until it ends.
+        private bool _isFlying;
 
         public MainWindow()
         {
@@ -44,8 +48,35 @@ namespace _3DstarChart
             _renderer.Refresh();
             ShowStarCount();
 
+            // Keyboard movement. The camera maths lives in CameraController.
+            _cameraController = new CameraController(MainCamera);
+            PreviewKeyDown += OnPreviewKeyDown;
+
             // Start the flight once the window is on screen.
             Loaded += (sender, e) => FlyToSun();
+        }
+
+        /// <summary>
+        /// Moves the camera for the camera keys, and flies back to the Sun on Home.
+        /// Keys are ignored while a flight is animating.
+        /// </summary>
+        private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_isFlying)
+            {
+                return;
+            }
+
+            if (e.Key == Key.Home)
+            {
+                FlyToSun();
+                e.Handled = true;
+            }
+            else if (_cameraController.HandleKey(e.Key, Keyboard.Modifiers))
+            {
+                // Handled here so the checkboxes do not also react to the arrow keys.
+                e.Handled = true;
+            }
         }
 
         /// <summary>
@@ -88,6 +119,19 @@ namespace _3DstarChart
 
             // Helix animates the camera position and look direction together.
             CameraHelper.LookAt(MainCamera, sun, lookDirection, upDirection, FlightDurationMilliseconds);
+
+            // Ignore the keys until the animation has finished.
+            _isFlying = true;
+            System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(FlightDurationMilliseconds + 100)
+            };
+            timer.Tick += (sender, e) =>
+            {
+                timer.Stop();
+                _isFlying = false;
+            };
+            timer.Start();
         }
     }
 }
