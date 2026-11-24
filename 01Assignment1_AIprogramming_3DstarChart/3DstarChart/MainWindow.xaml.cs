@@ -24,6 +24,13 @@ namespace _3DstarChart
         private const double StarFlightDurationMilliseconds = 4000;
         private const double StarFlightEndDistance = 1.5;
 
+        // Dust. Units are parsecs.
+        private const int DustCount = 250;
+        private const double DustCubeSize = 6;
+        private const double DustStreakScale = 4;      // streak = 4 x the movement in one frame
+        private const double DustMinimumLength = 0.015; // so a still camera still shows dots
+        private static readonly Vector3D DustDrift = new Vector3D(0.0004, 0.0002, 0);
+
         // The two star files. Both are used; a star in both is loaded once.
         private const string NamedStarsFile = "starchart.csv";     // 499 stars that have names
         private const string NearbyStarsFile = "bigstarchart.csv"; // the 2000 nearest stars
@@ -32,6 +39,11 @@ namespace _3DstarChart
         private readonly StarChartRenderer _renderer;
         private readonly CameraController _cameraController;
         private readonly Star _sun;
+
+        // Dust that streaks past while the camera moves (the sense of speed).
+        private readonly DustField _dust;
+        private Point3D _lastCameraPosition;
+        private TimeSpan _lastRenderTime;
 
         // The star the camera is at; the local stars list is measured from it.
         private Star _currentStar;
@@ -62,6 +74,11 @@ namespace _3DstarChart
             PreviewKeyDown += OnPreviewKeyDown;
 
             ShowLocalStars();
+
+            // Dust: redrawn on every frame the window renders.
+            _dust = new DustField(DustCount, DustCubeSize, MainCamera.Position);
+            _lastCameraPosition = MainCamera.Position;
+            CompositionTarget.Rendering += OnRendering;
 
             // Start the flight once the window is on screen.
             Loaded += (sender, e) => FlyToSun();
@@ -115,6 +132,30 @@ namespace _3DstarChart
         private void ShowStarCount()
         {
             StarCountText.Text = $"Showing {_renderer.VisibleStars.Count} of {_starChart.GetStars().Count} stars";
+        }
+
+        /// <summary>
+        /// Runs before every frame is drawn: keeps the dust around the camera and draws each
+        /// speck as a streak along the way the camera just moved.
+        /// </summary>
+        private void OnRendering(object? sender, EventArgs e)
+        {
+            // Rendering can be raised more than once for the same frame.
+            TimeSpan now = ((RenderingEventArgs)e).RenderingTime;
+            if (now == _lastRenderTime)
+            {
+                return;
+            }
+
+            _lastRenderTime = now;
+
+            Point3D camera = MainCamera.Position;
+            Vector3D movement = camera - _lastCameraPosition;
+            _lastCameraPosition = camera;
+
+            _dust.Drift(DustDrift);
+            _dust.Follow(camera);
+            DustVisual.Points = _dust.GetStreaks(movement, DustStreakScale, DustMinimumLength);
         }
 
         /// <summary>

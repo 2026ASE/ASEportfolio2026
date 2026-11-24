@@ -37,6 +37,9 @@
             <!-- Container the name labels are added to -->
             <ModelVisual3D x:Name="LabelVisual" />
 
+            <!-- Dust specks drawn as streaks; updated every frame (see DustField) -->
+            <helix:LinesVisual3D x:Name="DustVisual" Color="#FFD6E0FF" Thickness="1.5" />
+
             <!-- Light (must sit inside a ModelVisual3D) -->
             <ModelVisual3D>
                 <ModelVisual3D.Content>
