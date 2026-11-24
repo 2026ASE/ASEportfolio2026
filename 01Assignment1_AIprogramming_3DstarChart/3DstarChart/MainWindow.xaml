@@ -6,11 +6,16 @@
         xmlns:local="clr-namespace:_3DstarChart"
         xmlns:helix="http://helix-toolkit.org/wpf"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800" Background="Black">
+        Title="3D Star Chart" Height="650" Width="1100" Background="Black">
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
         <!-- HelixViewport3D adds mouse control: right-drag rotates, wheel zooms,
              middle-drag (or Shift + right-drag) pans. -->
-        <helix:HelixViewport3D x:Name="StarViewport"
+        <helix:HelixViewport3D x:Name="StarViewport" Grid.Column="0"
                                IsRotationEnabled="True"
                                IsZoomEnabled="True"
                                IsPanEnabled="True"
@@ -29,6 +34,9 @@
             <!-- Container the stars are added to -->
             <ModelVisual3D x:Name="StarVisual" />
 
+            <!-- Container the name labels are added to -->
+            <ModelVisual3D x:Name="LabelVisual" />
+
             <!-- Light (must sit inside a ModelVisual3D) -->
             <ModelVisual3D>
                 <ModelVisual3D.Content>
@@ -36,5 +44,25 @@
                 </ModelVisual3D.Content>
             </ModelVisual3D>
         </helix:HelixViewport3D>
+
+        <!-- Options panel -->
+        <Border Grid.Column="1" Width="250" Padding="12" Background="#FF14141C">
+            <StackPanel>
+                <TextBlock Text="Star chart" Foreground="White" FontSize="18" FontWeight="Bold" />
+
+                <TextBlock Text="Names" Foreground="#FF9AA0B5" Margin="0,16,0,4" />
+                <CheckBox x:Name="ShowNamesCheckBox" Content="Show names" IsChecked="True"
+                          Foreground="White" Margin="0,2"
+                          Checked="OptionChanged" Unchecked="OptionChanged" />
+                <CheckBox x:Name="CatalogueNamesCheckBox" Margin="0,2"
+                          Checked="OptionChanged" Unchecked="OptionChanged">
+                    <TextBlock Text="Include catalogue names (Gl 551, HD 1234...)"
+                               Foreground="White" TextWrapping="Wrap" Width="200" />
+                    <CheckBox.ToolTip>
+                        Also label stars that have no proper name, using their catalogue name.
+                    </CheckBox.ToolTip>
+                </CheckBox>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

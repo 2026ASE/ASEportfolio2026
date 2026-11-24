@@ -27,6 +27,7 @@ namespace _3DstarChart
         private const string NearbyStarsFile = "bigstarchart.csv"; // the 2000 nearest stars
 
         private readonly StarCollection _starChart;
+        private readonly StarChartRenderer _renderer;
 
         public MainWindow()
         {
@@ -38,11 +39,29 @@ namespace _3DstarChart
                 System.IO.Path.Combine(dataFolder, NamedStarsFile),
                 System.IO.Path.Combine(dataFolder, NearbyStarsFile));
 
-            // Draw the stars. The drawing code lives in StarModelFactory.
-            StarVisual.Content = new StarModelFactory().CreateStarModelGroup(_starChart.GetStars());
+            // Draw the stars and their names. The drawing code lives in StarChartRenderer.
+            _renderer = new StarChartRenderer(_starChart.GetStars(), StarVisual, LabelVisual);
+            _renderer.Refresh();
 
             // Start the flight once the window is on screen.
             Loaded += (sender, e) => FlyToSun();
+        }
+
+        /// <summary>
+        /// Called when a checkbox in the options panel changes: passes the options
+        /// to the renderer and redraws.
+        /// </summary>
+        private void OptionChanged(object sender, RoutedEventArgs e)
+        {
+            // The checkboxes raise this while the window is still being built.
+            if (_renderer == null)
+            {
+                return;
+            }
+
+            _renderer.ShowNames = ShowNamesCheckBox.IsChecked == true;
+            _renderer.ShowCatalogueNames = CatalogueNamesCheckBox.IsChecked == true;
+            _renderer.Refresh();
         }
 
         /// <summary>
