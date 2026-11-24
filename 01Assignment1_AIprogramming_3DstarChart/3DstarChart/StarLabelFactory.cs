@@ -12,7 +12,7 @@ namespace _3DstarChart
     {
         // Text size in screen pixels, and how far above the star the label sits (parsecs).
         private const double LabelFontSize = 11;
-        private const double LabelHeightAboveStar = 0.8;
+        private const double LabelHeightAboveStar = 0.12;
 
         /// <summary>
         /// Creates one text label for each star, showing the star's name.

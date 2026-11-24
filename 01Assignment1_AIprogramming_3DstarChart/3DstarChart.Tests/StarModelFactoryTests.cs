@@ -29,5 +29,79 @@ namespace _3DstarChart.Tests
 
             Assert.Equal(expected, actual);
         }
+
+        // ---- star size ----
+
+        [Fact]
+        public void GetRadius_TheSun_IsSunRadius()
+        {
+            Star sun = new Star { Distance = 0, Magnitude = -26.7 };
+
+            Assert.Equal(StarModelFactory.SunRadius, StarModelFactory.GetRadius(sun));
+        }
+
+        [Fact]
+        public void GetRadius_ASunLikeStarSeenFrom10Parsecs_IsSunRadius()
+        {
+            // Absolute magnitude 4.83 is the Sun's, so apparent magnitude 4.83 at 10 pc.
+            Star twin = new Star { Distance = 10, Magnitude = 4.83 };
+
+            Assert.Equal(StarModelFactory.SunRadius, StarModelFactory.GetRadius(twin), 1e-9);
+        }
+
+        [Fact]
+        public void GetRadius_BrighterStarsAreBigger()
+        {
+            Star dim = new Star { Distance = 10, Magnitude = 7 };
+            Star bright = new Star { Distance = 10, Magnitude = 2 };
+
+            Assert.True(StarModelFactory.GetRadius(bright) > StarModelFactory.GetRadius(dim));
+        }
+
+        [Fact]
+        public void GetRadius_Sirius_IsBiggerThanTheSun_ButWithinTheLimit()
+        {
+            Star sirius = new Star { Distance = 2.637, Magnitude = -1.44 };
+
+            double radius = StarModelFactory.GetRadius(sirius);
+
+            Assert.InRange(radius, StarModelFactory.SunRadius * 1.5, StarModelFactory.MaximumRadius);
+        }
+
+        [Fact]
+        public void GetRadius_AVeryDimStar_IsNotSmallerThanTheMinimum()
+        {
+            Star proxima = new Star { Distance = 1.295, Magnitude = 11.13 };
+
+            Assert.Equal(StarModelFactory.MinimumRadius, StarModelFactory.GetRadius(proxima));
+        }
+
+        [Fact]
+        public void GetRadius_AVeryBrightStar_IsNotBiggerThanTheMaximum()
+        {
+            Star giant = new Star { Distance = 500, Magnitude = -5 };
+
+            Assert.Equal(StarModelFactory.MaximumRadius, StarModelFactory.GetRadius(giant));
+        }
+
+        [Fact]
+        public void GetRadius_EveryStarInTheData_IsWithinTheLimits()
+        {
+            StarCollection chart = new StarCollection(
+                Path.Combine(AppContext.BaseDirectory, "Data", "starchart.csv"),
+                Path.Combine(AppContext.BaseDirectory, "Data", "bigstarchart.csv"));
+
+            Assert.All(chart.GetStars(), star =>
+                Assert.InRange(StarModelFactory.GetRadius(star), StarModelFactory.MinimumRadius, StarModelFactory.MaximumRadius));
+        }
+
+        [Fact]
+        public void GetRadius_Proxima_IsSmallEnoughNotToTouchItsNeighbours()
+        {
+            // The Alpha Centauri stars are the tightest group: Proxima is ~0.06 pc from the other two.
+            Star proxima = new Star { Distance = 1.295, Magnitude = 11.13 };
+
+            Assert.True(StarModelFactory.GetRadius(proxima) < 0.03);
+        }
     }
 }

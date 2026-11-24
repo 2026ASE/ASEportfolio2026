@@ -10,7 +10,13 @@ namespace _3DstarChart
     public class StarModelFactory
     {
         // Sphere size and smoothness. Units are parsecs, like the star data.
-        private const double StarRadius = 0.5;
+        // A star's radius grows with its true brightness (luminosity ^ 0.25), so the Sun
+        // is SunRadius and bright stars are bigger. The limits stop dim stars vanishing
+        // and bright ones swamping their neighbours (Alpha Centauri's stars are ~0.06 pc apart).
+        public const double SunRadius = 0.03;
+        public const double MinimumRadius = 0.01;
+        public const double MaximumRadius = 0.1;
+        private const double SunAbsoluteMagnitude = 4.83;
         private const int SphereSlices = 8;
         private const int SphereStacks = 6;
 
@@ -23,7 +29,8 @@ namespace _3DstarChart
         {
             // WPF has no built-in sphere, so build one mesh and share it
             // between all the stars.
-            MeshGeometry3D sphere = CreateSphereMesh(StarRadius, SphereSlices, SphereStacks);
+            // The mesh has radius 1; each star scales it to its own radius.
+            MeshGeometry3D sphere = CreateSphereMesh(1.0, SphereSlices, SphereStacks);
             sphere.Freeze();
 
             // One material per colour, shared by every star of that colour.
@@ -41,7 +48,11 @@ namespace _3DstarChart
                     materials[color] = material;
                 }
 
-                TranslateTransform3D position = new TranslateTransform3D(star.X, star.Y, star.Z);
+                double radius = GetRadius(star);
+                Matrix3D matrix = Matrix3D.Identity;
+                matrix.Scale(new Vector3D(radius, radius, radius));
+                matrix.Translate(new Vector3D(star.X, star.Y, star.Z));
+                MatrixTransform3D position = new MatrixTransform3D(matrix);
                 position.Freeze();
 
                 GeometryModel3D model = new GeometryModel3D(sphere, material);
@@ -51,6 +62,26 @@ namespace _3DstarChart
 
             group.Freeze();
             return group;
+        }
+
+        /// <summary>
+        /// Gets the radius to draw a star, in parsecs, from its true (absolute) brightness:
+        /// <see cref="SunRadius"/> x luminosity ^ 0.25, kept between <see cref="MinimumRadius"/>
+        /// and <see cref="MaximumRadius"/>. The Sun (distance 0) always gets
+        /// <see cref="SunRadius"/>; a star with no usable magnitude gets the same.
+        /// </summary>
+        public static double GetRadius(Star star)
+        {
+            if (star.Distance <= 0 || double.IsNaN(star.Magnitude))
+            {
+                return SunRadius;
+            }
+
+            // Absolute magnitude: how bright the star would look from 10 parsecs.
+            double absoluteMagnitude = star.Magnitude - 5 * (Math.Log10(star.Distance) - 1);
+            double luminosity = Math.Pow(10, -0.4 * (absoluteMagnitude - SunAbsoluteMagnitude));
+
+            return Math.Clamp(SunRadius * Math.Pow(luminosity, 0.25), MinimumRadius, MaximumRadius);
         }
 
         /// <summary>
