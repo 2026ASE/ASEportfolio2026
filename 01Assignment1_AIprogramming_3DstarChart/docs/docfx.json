@@ -1,0 +1,23 @@
+{
+  "metadata": [
+    {
+      "src": [
+        { "src": "../3DstarChart", "files": [ "3DstarChart.csproj" ] }
+      ],
+      "dest": "api",
+      "properties": { "TargetFramework": "net10.0-windows" }
+    }
+  ],
+  "build": {
+    "content": [
+      { "files": [ "api/**.yml", "api/index.md" ] },
+      { "files": [ "articles/**.md", "articles/**/toc.yml", "toc.yml", "*.md" ] }
+    ],
+    "output": "_site",
+    "template": [ "default", "modern" ],
+    "globalMetadata": {
+      "_appTitle": "3D Star Chart",
+      "_enableSearch": true
+    }
+  }
+}
