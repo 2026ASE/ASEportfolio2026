@@ -47,6 +47,6 @@ streaks; a still camera gives short slowly drifting dashes. The update runs on e
 
 ## Tests
 
-119 tests at the end of this feature. New: the bearing and path angles (every compass
+119 tests at the end of this feature (127 on `main` after the star size change). New: the bearing and path angles (every compass
 direction, above/below the plane), distance, nearest-star ordering, the list text, and the
 dust wrap-around, drift and streak rules.

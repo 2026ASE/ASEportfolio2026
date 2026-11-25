@@ -1,6 +1,10 @@
+- name: Overview
+  href: overview.md
 - name: Feature 1 - Star chart data
   href: feature1.md
 - name: Feature 2 - Visualising the star chart
   href: feature2.md
 - name: Feature 3 - 3D movement
   href: feature3.md
+- name: Star size
+  href: star-size.md
