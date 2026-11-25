@@ -363,3 +363,7 @@ MigrationBackup/
 FodyWeavers.xsd
 # Original HYG download (13 MB); the project uses Data/starchart.csv instead
 hygdata_v42.csv.gz
+
+# DocFX output
+docs/_site/
+docs/api/
