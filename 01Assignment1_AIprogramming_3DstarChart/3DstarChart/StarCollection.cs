@@ -1,7 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
-using System.Linq;
+using System.Globalization;
 
 namespace _3DstarMap
 {
@@ -10,13 +10,15 @@ namespace _3DstarMap
     /// </summary>
     public class StarCollection
     {
+        private const int ExpectedColumns = 37;
+
         private Dictionary<int, List<int>> _systemLookup = new Dictionary<int, List<int>>();
         public List<Star> Stars { get; set; } = new List<Star>();
 
         // Constellations mapped to their full Latin Genitives to resolve naming grammars accurately
         private readonly Dictionary<string, string> ConstellationNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            { "And", "Andomedae" }, { "Ant", "Antliae" }, { "Aps", "Apodis" }, { "Aqr", "Aquarii" },
+            { "And", "Andromedae" }, { "Ant", "Antliae" }, { "Aps", "Apodis" }, { "Aqr", "Aquarii" },
             { "Aql", "Aquilae" }, { "Ara", "Arae" }, { "Ari", "Arietis" }, { "Aur", "Aurigae" },
             { "Boo", "Bootis" }, { "Cae", "Caeli" }, { "Cam", "Camelopardalis" }, { "Cnc", "Cancri" },
             { "CVn", "Canum Venaticorum" }, { "CMa", "Canis Majoris" }, { "CMi", "Canis Minoris" }, { "Cap", "Capricorni" },
@@ -57,89 +59,106 @@ namespace _3DstarMap
             LoadFromCsv(filePath);
         }
 
+        /// <summary>
+        /// Loads stars from a HYG-format CSV file, replacing any previously loaded data.
+        /// </summary>
         public void LoadFromCsv(string filePath)
         {
+            Stars.Clear();
+            _systemLookup.Clear();
+
             if (!File.Exists(filePath)) return;
 
-            string[] lines = File.ReadAllLines(filePath);
-
-            // FIRST PASS: Read the raw fields and populate the dictionary fully
-            foreach (string line in lines)
+            // FIRST PASS: parse every row and build the system lookup.
+            // The header row is skipped automatically because its id is not an integer.
+            foreach (string line in File.ReadLines(filePath))
             {
-                string[] values = line.Split(',');
+                Star star = ParseStar(line.Split(','));
+                if (star == null) continue;
 
-                if (values.Length >= 37 && Int32.TryParse(values[0], out int idNum))
+                if (!_systemLookup.TryGetValue(star.PrimaryComponent, out List<int> members))
                 {
-                    string rawProper = values[6]?.Trim();
-
-                    Star star = new Star
-                    {
-                        Id = idNum,
-                        Name = rawProper,
-                        Distance = double.TryParse(values[9], out double d) ? d : 0.0,
-                        X = double.TryParse(values[17], out double x) ? x : 0.0,
-                        Y = double.TryParse(values[18], out double y) ? y : 0.0,
-                        Z = double.TryParse(values[19], out double z) ? z : 0.0,
-                        SpectralType = values[15]?.Trim(),
-                        Magnitude = double.TryParse(values[13], out double m) ? m : 0.0,
-                        AbsoluteMagnitude = double.TryParse(values[14], out double absMag) ? absMag : 0.0,
-                        ColourIndex = double.TryParse(values[16], out double ci) ? ci : 0.0,
-                        Luminosity = double.TryParse(values[33], out double lum) ? lum : 0.0,
-                        Constellation = values.Length > 29 ? values[29]?.Trim() : "",
-
-                        PrimaryComponent = int.TryParse(values[31], out int compPrimary) ? compPrimary : idNum,
-                        BaseSystemId = values.Length > 32 ? values[32]?.Trim() : "",
-
-                        Hip = int.TryParse(values[1], out int hipId) ? hipId : 0,
-                        Hd = int.TryParse(values[2], out int hdId) ? hdId : 0,
-                        Gliese = values[4]?.Trim() ?? "",
-                        Bayer = values[27]?.Trim() ?? "",
-                        Flam = values[28]?.Trim() ?? ""
-                    };
-
-                    // Build the lookup structure completely first
-                    if (!_systemLookup.ContainsKey(star.PrimaryComponent))
-                    {
-                        _systemLookup[star.PrimaryComponent] = new List<int>();
-                    }
-                    _systemLookup[star.PrimaryComponent].Add(star.Id);
-
-                    // Replace three-letter code with full name
-                    string fullConstellationName = ConstellationNames.GetValueOrDefault(star.Constellation, "Unknown Constellation");
-                    star.Constellation = fullConstellationName;
-
-                    if (string.IsNullOrWhiteSpace(star.Name))
-                    {
-                        star.Name = ResolveMissingStarName(star);
-                    }
-
-                    Stars.Add(star);
+                    members = new List<int>();
+                    _systemLookup[star.PrimaryComponent] = members;
                 }
+                members.Add(star.Id);
+
+                Stars.Add(star);
             }
 
-            // SECOND PASS: Now that the dictionary is complete, map out the relationships
+            // SECOND PASS: the lookup is now complete, so resolve companions.
             foreach (Star star in Stars)
             {
                 star.CompanionStars = GetSystemStarIds(star);
-
-                if (star.CompanionStars != null && star.CompanionStars.Length > 0)
-                {
-                    star.HasCompanions = true;
-                }
-                else
-                {
-                    star.HasCompanions = false;
-                }
+                star.HasCompanions = star.CompanionStars != null && star.CompanionStars.Length > 0;
             }
         }
+
+        /// <summary>
+        /// Converts one CSV row into a Star, or returns null if the row is a header or malformed.
+        /// </summary>
+        private Star ParseStar(string[] values)
+        {
+            if (values.Length < ExpectedColumns || !int.TryParse(values[0], out int id))
+            {
+                return null;
+            }
+
+            Star star = new Star
+            {
+                Id = id,
+                Name = Field(values, 6),
+                Distance = ParseDouble(values[9]),
+                X = ParseDouble(values[17]),
+                Y = ParseDouble(values[18]),
+                Z = ParseDouble(values[19]),
+                Magnitude = ParseDouble(values[13]),
+                AbsoluteMagnitude = ParseDouble(values[14]),
+                SpectralType = Field(values, 15),
+                ColourIndex = ParseDouble(values[16]),
+                Luminosity = ParseDouble(values[33]),
+                PrimaryComponent = int.TryParse(values[31], out int primary) ? primary : id,
+                BaseSystemId = Field(values, 32),
+                Hip = int.TryParse(values[1], out int hip) ? hip : 0,
+                Hd = int.TryParse(values[2], out int hd) ? hd : 0,
+                Gliese = Field(values, 4),
+                Bayer = Field(values, 27),
+                Flam = Field(values, 28),
+                Constellation = Field(values, 29)
+            };
+
+            // Name must be resolved while Constellation still holds the 3-letter code.
+            if (string.IsNullOrWhiteSpace(star.Name))
+            {
+                star.Name = ResolveMissingStarName(star);
+            }
+
+            star.Constellation = ConstellationNames.GetValueOrDefault(star.Constellation, "Unknown Constellation");
+            return star;
+        }
+
+        private static string Field(string[] values, int index)
+        {
+            return values[index].Trim().Trim('"');
+        }
+
+        private static double ParseDouble(string text)
+        {
+            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double result) ? result : 0.0;
+        }
+
+        /// <summary>
+        /// Builds a readable name from catalogue designations. Expects star.Constellation to be the 3-letter code.
+        /// </summary>
         private string ResolveMissingStarName(Star star)
         {
+            bool hasConstellation = !string.IsNullOrWhiteSpace(star.Constellation);
             string baseConstellation = ConstellationNames.TryGetValue(star.Constellation, out var genitive)
                 ? genitive
                 : star.Constellation;
 
             // 1. Check Bayer Designation (e.g. "Tau Ceti" or "Alpha 1 Centauri")
-            if (!string.IsNullOrWhiteSpace(star.Bayer) && !string.IsNullOrWhiteSpace(star.Constellation))
+            if (!string.IsNullOrWhiteSpace(star.Bayer) && hasConstellation)
             {
                 string[] bayerParts = star.Bayer.Split('-');
                 string rootGreek = bayerParts[0];
@@ -156,7 +175,7 @@ namespace _3DstarMap
             }
 
             // 2. Check Flamsteed Designation (e.g. "52 Ceti")
-            if (!string.IsNullOrWhiteSpace(star.Flam) && !string.IsNullOrWhiteSpace(star.Constellation))
+            if (!string.IsNullOrWhiteSpace(star.Flam) && hasConstellation)
             {
                 return $"{star.Flam} {baseConstellation}";
             }
@@ -208,10 +227,6 @@ namespace _3DstarMap
                     {
                         companionIds.Add(id);
                     }
-                }
-                if (companionIds.Count >= 2)
-                {
-                    Console.WriteLine("more than double found");
                 }
                 // 6. Return the array of companion IDs
                 return companionIds.ToArray();

@@ -14,11 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="bigstarchart.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    <None Update="Data\bigstarchart.csv">
+      <TargetPath>bigstarchart.csv</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="starchart.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    <None Update="Data\starchart.csv">
+      <TargetPath>starchart.csv</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 
