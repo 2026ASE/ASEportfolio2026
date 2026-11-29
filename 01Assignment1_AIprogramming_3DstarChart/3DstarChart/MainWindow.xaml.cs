@@ -18,9 +18,18 @@ namespace _3DstarChart
     /// </summary>
     public partial class MainWindow : Window
     {
-        // Flight to the Sun. Units are parsecs, like the star data.
-        private const double FlightDurationMilliseconds = 6000;
-        private const double FlightEndDistance = 5;
+        // Flights. Units are parsecs, like the star data.
+        private const double SunFlightDurationMilliseconds = 6000;
+        private const double SunFlightEndDistance = 5;
+        private const double StarFlightDurationMilliseconds = 4000;
+        private const double StarFlightEndDistance = 1.5;
+
+        // Dust. Units are parsecs.
+        private const int DustCount = 250;
+        private const double DustCubeSize = 6;
+        private const double DustStreakScale = 4;      // streak = 4 x the movement in one frame
+        private const double DustMinimumLength = 0.015; // so a still camera still shows dots
+        private static readonly Vector3D DustDrift = new Vector3D(0.0004, 0.0002, 0);
 
         // The two star files. Both are used; a star in both is loaded once.
         private const string NamedStarsFile = "starchart.csv";     // 499 stars that have names
@@ -29,6 +38,15 @@ namespace _3DstarChart
         private readonly StarCollection _starChart;
         private readonly StarChartRenderer _renderer;
         private readonly CameraController _cameraController;
+        private readonly Star _sun;
+
+        // Dust that streaks past while the camera moves (the sense of speed).
+        private readonly DustField _dust;
+        private Point3D _lastCameraPosition;
+        private TimeSpan _lastRenderTime;
+
+        // The star the camera is at; the local stars list is measured from it.
+        private Star _currentStar;
 
         // True while a camera flight is animating; the keys are ignored until it ends.
         private bool _isFlying;
@@ -43,6 +61,9 @@ namespace _3DstarChart
                 System.IO.Path.Combine(dataFolder, NamedStarsFile),
                 System.IO.Path.Combine(dataFolder, NearbyStarsFile));
 
+            _sun = _starChart.GetStars().First(star => star.Id == 0);
+            _currentStar = _sun;
+
             // Draw the stars and their names. The drawing code lives in StarChartRenderer.
             _renderer = new StarChartRenderer(_starChart.GetStars(), StarVisual, LabelVisual);
             _renderer.Refresh();
@@ -51,6 +72,13 @@ namespace _3DstarChart
             // Keyboard movement. The camera maths lives in CameraController.
             _cameraController = new CameraController(MainCamera);
             PreviewKeyDown += OnPreviewKeyDown;
+
+            ShowLocalStars();
+
+            // Dust: redrawn on every frame the window renders.
+            _dust = new DustField(DustCount, DustCubeSize, MainCamera.Position);
+            _lastCameraPosition = MainCamera.Position;
+            CompositionTarget.Rendering += OnRendering;
 
             // Start the flight once the window is on screen.
             Loaded += (sender, e) => FlyToSun();
@@ -107,31 +135,110 @@ namespace _3DstarChart
         }
 
         /// <summary>
-        /// Moves the camera smoothly towards the Sun without any key presses.
-        /// It stops <see cref="FlightEndDistance"/> parsecs away, still looking at the Sun,
-        /// so the Sun stays in view and the mouse rotates around it.
+        /// Runs before every frame is drawn: keeps the dust around the camera and draws each
+        /// speck as a streak along the way the camera just moved.
         /// </summary>
-        private void FlyToSun()
+        private void OnRendering(object? sender, EventArgs e)
         {
-            Point3D sun = new Point3D(0, 0, 0);
-            Vector3D lookDirection = new Vector3D(0, 0, -FlightEndDistance);
+            // Rendering can be raised more than once for the same frame.
+            TimeSpan now = ((RenderingEventArgs)e).RenderingTime;
+            if (now == _lastRenderTime)
+            {
+                return;
+            }
+
+            _lastRenderTime = now;
+
+            Point3D camera = MainCamera.Position;
+            Vector3D movement = camera - _lastCameraPosition;
+            _lastCameraPosition = camera;
+
+            _dust.Drift(DustDrift);
+            _dust.Follow(camera);
+            DustVisual.Points = _dust.GetStreaks(movement, DustStreakScale, DustMinimumLength);
+        }
+
+        /// <summary>
+        /// Called when the number of local stars (5 or 10) is changed.
+        /// </summary>
+        private void LocalCountChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Raised while the window is still being built.
+            if (_currentStar == null)
+            {
+                return;
+            }
+
+            ShowLocalStars();
+        }
+
+        /// <summary>
+        /// Called when a star in the local stars list is clicked: flies to it.
+        /// </summary>
+        private void LocalStarSelected(object sender, SelectionChangedEventArgs e)
+        {
+            if (LocalStarsList.SelectedItem is not LocalStar target)
+            {
+                return;
+            }
+
+            // Clear the selection so the same star can be clicked again later.
+            LocalStarsList.SelectedItem = null;
+
+            if (!_isFlying)
+            {
+                FlyToStar(target.Star, StarFlightEndDistance, StarFlightDurationMilliseconds);
+            }
+        }
+
+        /// <summary>
+        /// Fills the local stars list with the stars nearest to the current star.
+        /// </summary>
+        private void ShowLocalStars()
+        {
+            int count = LocalCountComboBox.SelectedIndex == 1 ? 10 : 5;
+
+            CurrentStarText.Text = $"You are at: {_currentStar.Name}";
+            LocalStarsList.ItemsSource = StarNavigator.GetNearestStars(_starChart.GetStars(), _currentStar, count);
+        }
+
+        /// <summary>
+        /// Moves the camera smoothly to a star without any key presses, stopping
+        /// <paramref name="endDistance"/> parsecs away and still looking at the star,
+        /// so the star stays in view and the mouse rotates around it. When the flight
+        /// ends the star becomes the current star and the local stars list is updated.
+        /// </summary>
+        private void FlyToStar(Star star, double endDistance, double durationMilliseconds)
+        {
+            Point3D target = new Point3D(star.X, star.Y, star.Z);
+            Vector3D lookDirection = new Vector3D(0, 0, -endDistance);
             Vector3D upDirection = new Vector3D(0, 1, 0);
 
             // Helix animates the camera position and look direction together.
-            CameraHelper.LookAt(MainCamera, sun, lookDirection, upDirection, FlightDurationMilliseconds);
+            CameraHelper.LookAt(MainCamera, target, lookDirection, upDirection, durationMilliseconds);
 
-            // Ignore the keys until the animation has finished.
+            // Ignore the keys and the list until the animation has finished.
             _isFlying = true;
             System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer
             {
-                Interval = TimeSpan.FromMilliseconds(FlightDurationMilliseconds + 100)
+                Interval = TimeSpan.FromMilliseconds(durationMilliseconds + 100)
             };
             timer.Tick += (sender, e) =>
             {
                 timer.Stop();
                 _isFlying = false;
+                _currentStar = star;
+                ShowLocalStars();
             };
             timer.Start();
+        }
+
+        /// <summary>
+        /// Flies to the Sun, the star the journey starts from.
+        /// </summary>
+        private void FlyToSun()
+        {
+            FlyToStar(_sun, SunFlightEndDistance, SunFlightDurationMilliseconds);
         }
     }
 }
