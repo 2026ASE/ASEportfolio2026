@@ -1,42 +1,78 @@
 ﻿using _3DstarMap;
+using HelixToolkit.Wpf;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 
 namespace _3DstarChart
 {
     public partial class MainWindow : Window
     {
+        private StarCollection starChart;
+
         public MainWindow()
         {
             InitializeComponent();
+
+            starChart = new StarCollection(System.IO.Path.Combine(AppContext.BaseDirectory, "starchart.csv"));
+            AddStarsToViewport(starChart.GetStars());
         }
 
-        // RAW local LLM output (gemma-4-12b-qat), prompt 2. Not yet reviewed or fixed.
+        // Local LLM output (prompt 2), fixed and reworked after comparing with the expected look:
+        // stars are small colour-coded points (not big spheres) and every star gets a cyan name label.
         public void AddStarsToViewport(List<Star> stars)
         {
+            var pointsByColour = new Dictionary<Color, Point3DCollection>();
+            var labels = new List<BillboardTextItem>();
+
             foreach (var star in stars)
             {
-                Brush color = star.SpectralType?.FirstOrDefault() switch
-                {
-                    'O' => Brushes.Blue,
-                    'B' => Brushes.LightBlue,
-                    'A' => Brushes.White,
-                    'F' => Brushes.LightYellow,
-                    'G' => Brushes.Yellow,
-                    'K' => Brushes.Orange,
-                    'M' => Brushes.Red,
-                    _ => Brushes.White
-                };
+                Point3D position = new Point3D(star.X, star.Y, star.Z);
 
-                var sphere = new SphereVisual3D
+                if (star.Id == 0)
                 {
-                    Position = new Point3D(star.X, star.Y, star.Z),
-                    Material = new DiffuseMaterial(new SolidColorBrush(color))
-                };
+                    // Sol sits at the origin: draw it as a larger glowing yellow ball.
+                    MainViewport.Children.Add(new SphereVisual3D
+                    {
+                        Center = position,
+                        Radius = 0.15,
+                        Material = new EmissiveMaterial(Brushes.Gold)
+                    });
+                }
+                else
+                {
+                    Color colour = StarModelFactory.GetColourFromSpectrum(star.SpectralType);
+                    if (!pointsByColour.TryGetValue(colour, out Point3DCollection points))
+                    {
+                        points = new Point3DCollection();
+                        pointsByColour[colour] = points;
+                    }
+                    points.Add(position);
+                }
 
-                MainViewport.Children.Add(sphere);
+                labels.Add(new BillboardTextItem { Text = star.Name, Position = position });
             }
+
+            foreach (var group in pointsByColour)
+            {
+                MainViewport.Children.Add(new PointsVisual3D
+                {
+                    Points = group.Value,
+                    Color = group.Key,
+                    Size = 4
+                });
+            }
+
+            MainViewport.Children.Add(new BillboardTextGroupVisual3D
+            {
+                Items = labels,
+                Foreground = Brushes.Cyan,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12
+            });
         }
     }
 }

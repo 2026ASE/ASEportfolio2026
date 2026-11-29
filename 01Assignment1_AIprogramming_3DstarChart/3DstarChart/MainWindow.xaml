@@ -8,11 +8,19 @@
         mc:Ignorable="d"
         Title="Star Chart" Height="1024" Width="1280" Background="Black">
     <Grid>
-        <!-- RAW local LLM output (gemma-4-12b-qat), prompt 1. Not yet reviewed or fixed. -->
-        <HelixViewport3D x:Name="MainViewport" Background="Black">
-            <AmbientLight Color="#404040"/>
-            <PointLight Color="White" Position="10,10,10"/>
-            <Camera Position="0,0,30" LookAt="0,0,0"/>
-        </HelixViewport3D>
+        <!-- Local LLM output, fixed: helix: prefix, lights inside a ModelVisual3D, PerspectiveCamera. -->
+        <helix:HelixViewport3D x:Name="MainViewport" Background="Black" ZoomExtentsWhenLoaded="False" ShowCoordinateSystem="True">
+            <helix:HelixViewport3D.Camera>
+                <PerspectiveCamera Position="0,0,30" LookDirection="0,0,-30" UpDirection="0,1,0"/>
+            </helix:HelixViewport3D.Camera>
+            <ModelVisual3D>
+                <ModelVisual3D.Content>
+                    <Model3DGroup>
+                        <AmbientLight Color="#A0A0A0"/>
+                        <PointLight Color="White" Position="10,10,10"/>
+                    </Model3DGroup>
+                </ModelVisual3D.Content>
+            </ModelVisual3D>
+        </helix:HelixViewport3D>
     </Grid>
 </Window>
