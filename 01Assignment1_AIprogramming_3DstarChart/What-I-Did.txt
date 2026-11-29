@@ -1,0 +1,539 @@
+================================================================================
+ 3D STAR CHART - WHAT I DID
+================================================================================
+ Module  : ASE - AI Programming with Visual Studio (3D star chart)
+ Date    : 21 November 2026
+ Repo    : 3D-Star-Main  (WPF, .NET 10, <Nullable>enable</Nullable>)
+
+ Feature 1 : Star class                 branch feature-create-star-class
+             DONE - committed, pushed, merged into main
+ Feature 2 : StarCollection + CSV data  branch feature-create-starCollection-class
+             DONE - merged into main
+ Feature 3 : 3D viewport + drawing stars branch feature-3d-viewport
+             DONE - merged into main (see section 7)
+ Feature 4 : Unit tests                 branch feature-unit-tests
+             DONE - 18 tests passing, merged into main (section 8)
+ Feature 5 : Movement (Helix Toolkit)   branch feature-movement
+             DONE - mouse rotate/zoom/pan, merged into main (section 9)
+ Feature 6 : Flying to the Sun          branch feature-flying
+             DONE - merged into main (section 10)
+ Feature 7 : Two star files together    branch feature-both-datasets
+             IN PROGRESS - loads 2,411 stars from both files (section 11);
+             commit, pull request and merge still to do
+
+
+--------------------------------------------------------------------------------
+ 1. WHICH TOOL DID WHAT
+--------------------------------------------------------------------------------
+ Summary: the local LLM (Gemma) wrote the first drafts and was wrong in
+ every feature. Claude Code (a cloud AI assistant) reviewed those drafts, wrote
+ the fixes and ran the checks. I chose the tasks, wrote and sent the prompts,
+ read the results, committed and merged. Every fix below is tagged
+ [Claude Code fix, reviewed by me] so it is clear which parts it wrote.
+
+ Me
+   - Created the WPF project and the Git repo, the feature branches, and made
+     the commits, pushes and merges (GitHub Desktop).
+   - Sent the prompts to the local LLM from Visual Studio.
+   - Downloaded the HYG data (hygdata_v42.csv.gz).
+   - Copied the files Gemma created into the project folder.
+
+ Local LLM - Gemma 4 12B QAT (google/gemma-4-12b-qat) in LM Studio
+   - Wrote the first draft of Star.cs and of StarCollection.cs.
+   - Server: http://localhost:1234, no cloud involved.
+
+ Claude Code (cloud AI assistant)
+   - Reviewed Gemma's code and listed the errors.
+   - Wrote the corrected Star.cs and the corrected StarCollection.cs.
+   - Extracted the HYG file, built the cut-down CSV, edited the .csproj,
+     tested the loader and rewrote this log.
+   The XML summaries in the code were written by Claude Code, NOT by the
+   AI Studio "Add Summary" command the lecturer's brief describes.
+
+
+--------------------------------------------------------------------------------
+ 2. FEATURE 1 - STAR CLASS (DONE)
+--------------------------------------------------------------------------------
+ Prompts to Gemma (LM Studio server log, 2026-11-21)
+
+ Time      Prompt                                                   Result
+ --------  -------------------------------------------------------  ------------
+ 18:00:57  "create a class to store data for stars ... uppercase    Star class,
+           variable names with setters and getters"                 8 properties
+ 18:01:42  "can you summariese the methods ?"                       Explanation
+                                                                    in chat only
+ 18:23:59  "//create a class to store data for stars ..."           Re-run
+ 18:24:18  Original prompt again                                    Re-run
+
+ Gemma got right: all 8 properties and types, auto-properties, PascalCase
+ names (Id, Name...). I kept "Id" rather than "ID".
+
+ Gemma got wrong (found in review): no namespace, no default values for Name
+ and Spect (CS8618 nullable warnings), no summaries, no units, Spect unexplained.
+
+ Fix [Claude Code fix, reviewed by me]: corrected Star.cs (namespace
+ _3DstarChart, string.Empty defaults, XML summaries, parsec units).
+ Commit 160b2d4.
+
+
+--------------------------------------------------------------------------------
+ 3. FEATURE 2 - STARCOLLECTION
+--------------------------------------------------------------------------------
+ 3.1 Data preparation
+   - hygdata_v42.csv.gz is the full HYG database (119,626 stars, 37 columns).
+   - Cut down to the 499 named stars, as the lecturer's brief does:
+     3DstarChart/Data/starchart.csv (header + 499 rows, Sol first).
+   - 3DstarChart.csproj copies Data\starchart.csv to the output folder
+     (Copy if newer).
+   - Column positions confirmed, 0-based:
+       id=0  proper(name)=6  dist=9  mag=13  spect=15  x=17  y=18  z=19
+   - Data quirks found: 38 names are wrapped in quotes (e.g. "Shimu"),
+     2 stars have no spectral type, and the quasar "3C 273" has a placeholder
+     distance of 100000 parsecs. Tau Ceti is not in this file because it has
+     no proper name (the brief says this is dealt with later).
+
+ 3.2 Prompts to Gemma
+ Time      Prompt                                                   Problem
+ --------  -------------------------------------------------------  ------------
+ 18:48:37  "read 3DstarChart/Star.cs"                               Typed without
+                                                                    the slash, so
+                                                                    the file was
+                                                                    not attached
+ 18:49:07  "create a class called StarCollection ... we only need"  Prompt was cut
+                                                                    off: fields to
+                                                                    keep and "do
+                                                                    not create
+                                                                    internal
+                                                                    classes" were
+                                                                    never sent
+ Reply: 1,965 tokens in 28 s (limit 2,048). The code is not in the server log.
+
+ 3.3 What Gemma produced and what I did
+   - Gemma wrote the files outside the repo (3D-Star\3DstarChart), so I copied
+     them into the project folder.
+   - Gemma also regenerated Star.cs, and that overwrote the corrected version
+     (commit 8221463). The namespace, summaries and defaults were lost.
+     I noticed this in review and restored the corrected Star.cs.
+
+ 3.4 Errors found in Gemma's StarCollection.cs
+   1. Name was read from column 3 (hr), not column 6 (proper) - wrong data.
+   2. No namespace.
+   3. No constructor taking the CSV path (the brief wants one).
+   4. double.Parse without InvariantCulture - breaks on computers whose
+      regional settings use a decimal comma.
+   5. Parse errors were written with Console.WriteLine, which a WPF app never
+      shows, and bad rows were silently lost.
+   6. Names and spectral types kept their surrounding quote marks.
+   7. A confusing comment ("remove the 'i' in lines.Skip(1)").
+   8. No XML summaries; column numbers hard-coded.
+   (The header skip and the 37-column index map were already right, unlike
+   the lecturer's example, which had 12 and the wrong indices.)
+
+ 3.5 Fixed StarCollection.cs [Claude Code fix, reviewed by me]
+   - namespace _3DstarChart; constructor StarCollection(string filePath)
+   - Name from column 6; quotes removed from names and spect
+   - TryParse with InvariantCulture; rows with wrong column count or bad
+     numbers are skipped and counted in SkippedRowCount
+   - clear FileNotFoundException if the file is missing
+   - column numbers named as constants; XML summaries
+   - GetStars() returns a read-only list
+   - MainWindow.xaml.cs creates the collection from Data\starchart.csv
+
+ 3.6 Testing
+   - dotnet build: 0 warnings, 0 errors.
+   - Loader checked with a throwaway console test (not kept in the repo):
+       count = 499, skipped = 0
+       first star: Id 0, "Sol", dist 0, mag -26.7, spectral type G2V
+       "Shimu" loads without quotes (spect K1II)
+       "Proxima Centauri": dist 1.2959, M5Ve
+       still 499 stars when the culture is de-DE (decimal comma)
+       a missing file throws FileNotFoundException
+   - Claude Code also built the whole app into a temporary folder and started
+     the real exe: it ran and opened the (blank) MainWindow, so the
+     StarCollection constructor and the CSV load succeed at start-up.
+   - I ran the app from Visual Studio (F5): the blank MainWindow opened with
+     no error.
+   - Still to do by me: check the count in the debugger (breakpoint after the
+     StarCollection line, F10, Immediate Window: _starChart.GetStars().Count,
+     expect 499) and keep a screenshot as evidence. Not done yet, so the
+     499 above comes from Claude Code's test, not from my debugger.
+   - Visual Studio's designer added an unwanted Grid HorizontalAlignment/Width
+     change to MainWindow.xaml when I clicked in the design view; I discarded
+     it. I also pasted the test command into MainWindow.xaml.cs by mistake and
+     put the line back.
+
+
+--------------------------------------------------------------------------------
+ 4. REPO HOUSEKEEPING
+--------------------------------------------------------------------------------
+ - Commit 0d79a21 accidentally included hygdata_v42.csv.gz (13 MB). It is
+   already on GitHub. I stopped tracking it and added it to .gitignore, but it
+   stays in the history.
+ - Commit 0d79a21 is titled "Add StarCollection and star data" but contains no
+   StarCollection code (only the data, csproj and log).
+ - Commit 8221463 regenerated Star.cs and lost the corrected version (fixed
+   above).
+ - Commit 093e4b4 "Fix StarCollection and restore corrected Star class" is
+   pushed. README.md now describes the project.
+ - Feature 2 was merged into main (pull request done).
+
+
+--------------------------------------------------------------------------------
+ 5. AI MISTAKES AND FRUSTRATIONS LOG
+--------------------------------------------------------------------------------
+ - Gemma ignored the namespace and nullable settings (Star and StarCollection).
+ - Gemma did not add summaries when asked to "summariese the methods".
+ - I typed "read" instead of "/read", so Gemma never saw the real Star.cs.
+ - My StarCollection prompt was cut off before the field list.
+ - Gemma regenerated Star.cs and overwrote the corrected version.
+ - Gemma picked the wrong name column (hr instead of proper).
+ - Claude Code's first plan suggested a class named StarLoader; the brief says
+   StarCollection. It also first claimed Gemma "was asked to add summaries and
+   didn't"; the log shows it was only asked to explain them in chat.
+ - My own mistake: I assumed "uppercase" meant ID. Decision: keep Id.
+ - Feature 3 (viewport) - Gemma's XAML did not build: wrong x:Class
+   ("3DstarChart.MainWindow", a name cannot start with a digit), invented WPF
+   properties (LookAt, Up, NearClipDistance, FarClipDistance) and a light
+   placed directly inside Viewport3D. Its C# used SphereGeometry3D and
+   new Color(255,255,255), neither of which exist in WPF, and its loop would
+   draw only the last star. I again typed "read" instead of "/read".
+
+
+--------------------------------------------------------------------------------
+ 6. EVIDENCE - LOCAL LLM SERVER LOGS
+--------------------------------------------------------------------------------
+ Location : C:\Users\BATSAL\.lmstudio\server-logs\2026-11\2026-11-21.1.log
+ Shows    : server start 18:00:43, model gemma-4-12B-it-QAT-Q4_0.gguf, six
+            requests to /v1/chat/completions (temperature 0.7, max_tokens 2048),
+            about 70-75 tokens/second, no errors.
+ Note     : LM Studio truncates long prompts and replies, so the generated code
+            and the full prompts are in screenshots / chat history, not the log.
+            Claude Code's work is not in this log (different tool).
+
+
+--------------------------------------------------------------------------------
+ 7. FEATURE 3 - 3D VIEWPORT (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-3d-viewport (created from main after feature 2 was merged)
+
+ Step 1 - add the Viewport3D (brief step 6)
+   - Prompt to Gemma: "read 3DstarChart/MainWindow.xaml How do I add a
+     Viewport3D with a PerspectiveCamera to this WPF window so I can draw 3D
+     points?"  (typed "read" without the slash, so the file was not attached)
+   - Gemma's answer failed to build (see section 5 for the errors). Claude Code
+     tested it in a throwaway copy of the project: pasted as-is it gives
+     MC6027 (invalid x:Class); with my own Window header kept and only
+     Gemma's Grid, it gives MC3072 (property LookAt does not exist).
+   - As the lecturer advises, I kept my own <Window ...> header and only used
+     the Grid part, with the invented properties replaced by the real WPF
+     ones: LookDirection, UpDirection, NearPlaneDistance, FarPlaneDistance.
+     The light was moved inside a ModelVisual3D. Window background set to
+     black (the window was white by default, as the brief also notes).
+   - Corrected XAML: [Claude Code fix, reviewed by me].
+   - Result: dotnet build 0 warnings, 0 errors. The app starts and opens a
+     black MainWindow (nothing to see yet: no stars are drawn).
+   - Camera: Position (0,0,100) looking down -Z, field of view 45. Units are
+     parsecs, so the nearest stars are only a few units from the Sun.
+
+ Step 2 - draw the stars (StarModelFactory)
+   - Prompt to Gemma (again "read" without the slash): write a class
+     StarModelFactory that takes a list of Star objects and returns a
+     Model3DGroup with one small sphere per star, coloured by the first letter
+     of Spect, not in MainWindow, namespace _3DstarChart.
+   - Gemma kept the drawing code out of MainWindow, as asked, and its colour
+     logic (first letter, blank -> white) was fine. I committed its file as-is
+     (fc10693), but it did not build (4+ errors).
+   - Errors in Gemma's StarModelFactory.cs:
+       1. namespace 3DstarChart - invalid, a name cannot start with a digit
+          (same mistake as the XAML; my prompt said _3DstarChart and it still
+          used the digit-first name)
+       2. SphereGeometry3D does not exist in WPF (WPF has no built-in sphere)
+       3. new Brush(color) - Brush is abstract; needs SolidColorBrush
+       4. parameter type List<Star> does not match StarCollection.GetStars(),
+          which returns IReadOnlyList<Star>
+       5. a diffuse-only material would leave the side facing away from the
+          light black, so stars would look dark on one side
+   - Corrected StarModelFactory.cs [Claude Code fix, reviewed by me]:
+       * namespace _3DstarChart; takes IEnumerable<Star>
+       * builds ONE sphere mesh by hand (8 slices x 6 stacks) and shares it
+         between all 499 stars, with one shared material per colour
+       * material = diffuse + emissive so every star is bright
+       * radius and sphere detail are named constants (radius 0.5 parsec)
+       * GetColor(spect) is public static so it can be unit tested
+       * XAML-side: MainWindow.xaml.cs calls
+         StarVisual.Content = new StarModelFactory().CreateStarModelGroup(...)
+   - Result: dotnet build 0 warnings, 0 errors. Claude Code started the app
+     and captured the window: about 500 coloured spheres in perspective around
+     the Sun, with red (M), yellow (G), orange (K), white and blue-white stars.
+     Stars outside the camera's view are cut off for now (movement is a later
+     feature), and 3C 273 (100000 parsecs) is beyond the far clip distance so
+     it is not drawn.
+
+ Still to do in this feature
+   - Look at it myself in Visual Studio (F5) and keep a screenshot.
+   - Add summaries (AI Studio > Add Summary) and unit tests, for example for
+     StarModelFactory.GetColor and for StarCollection.
+   - Pull request and merge into main.
+
+
+--------------------------------------------------------------------------------
+ 8. FEATURE 4 - UNIT TESTS (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-unit-tests (created from main)
+
+ 8.1 Test project
+   - I added an xUnit project, 3DstarChart.Tests, to the solution and made it
+     reference the main project.
+   - Visual Studio created it as net10.0. The solution then failed with
+     NU1201 ("3DstarChart is not compatible with net10.0") because the main
+     project is a WPF app targeting net10.0-windows. Fix: the test project
+     must target net10.0-windows too. Claude Code tested this in a throwaway
+     copy (net10.0 fails, net10.0-windows passes) and made the one-line edit.
+
+ 8.2 Prompt to Gemma (again "read" without the slash)
+   "read 3DstarChart/StarModelFactory.cs Write xUnit tests for the public
+   static method GetColor. Cover: G2V = yellow, M5Ve = red, blank = white,
+   null = white, lower-case k0 = orange."
+   Gemma's output was committed unedited as f99d445 ("update : local LLM
+   updated StarModelFactory.cs") so the fixes show as their own diff.
+
+ 8.3 Errors in Gemma's output
+   1. It re-printed a whole StarModelFactory.cs, and it was the OLD broken
+      draft (namespace 3DstarChart, SphereGeometry3D, new Brush(...),
+      List<Star>), not my current file. It never saw the real file because
+      of the missing slash. Committing it broke the build.
+   2. Test class used namespace/using 3DstarChart (invalid, digit first).
+   3. sbyte parameters for values up to 255 (out of range; should be byte).
+   4. string instead of string? for the null test case (nullable is on).
+   5. The reply was cut off mid-line, so the test had no assertion and could
+      never fail. The test class was never saved as a file.
+
+ 8.4 Fix [Claude Code fix, reviewed by me]
+   - Restored the working StarModelFactory.cs from commit 5b92cb4.
+   - Wrote StarModelFactoryTests.cs: one [Theory] with 12 cases - my five
+     (G2V yellow, M5Ve red, blank white, null white, k0 orange) plus O blue,
+     B blue-white, A0m... white (a real value in the data), F yellow-white,
+     unknown class D white, spaces only white, leading space ignored.
+   - Removed the empty template UnitTest1.cs.
+   - Result: dotnet build of the whole solution: 0 warnings, 0 errors.
+     dotnet test: 12 passed, 0 failed.
+
+ Still to do in this feature
+   - Open Test Explorer in Visual Studio, Run All, and keep a screenshot.
+   - Add tests for StarCollection (499 stars, Sol first, names without
+     quotes, missing file throws). This needs the CSV copied to the test
+     output folder.
+   - Add summaries (AI Studio > Add Summary) where missing.
+   - Commit, pull request, merge into main.
+
+ 8.5 StarCollection tests
+   Prompt to Gemma (again "read" without the slash):
+   "read 3DstarChart/StarCollection.cs Write xUnit tests for StarCollection
+   using the file Data/starchart.csv. Check that it loads 499 stars, the
+   first star is named Sol, no name contains a quote character, and a missing
+   file throws FileNotFoundException. Use namespace _3DstarChart.Tests."
+   Gemma created 3DstarChart.Tests/StarCollectionTests.cs; I committed it
+   unedited as 8825ab3 ("Create StarCollectionTests.cs") so the fixes show as
+   their own diff.
+
+   Errors in Gemma's test file
+   1. using 3DstarChart; - invalid, a name cannot start with a digit (the
+      namespace line below it was correct, so it contradicted itself).
+   2. new StarCollection() - there is no parameterless constructor; the class
+      takes the CSV path.
+   3. stars.IsEmpty - IReadOnlyList<Star> has no IsEmpty (compile error).
+   4. The path "Data/starchart.csv" is relative to the working directory, so
+      it is not reliable when tests run; it must be built from
+      AppContext.BaseDirectory.
+   5. Its own reasoning said the name comes from column 3 (hr). That is the
+      old draft of StarCollection, not my current file, so it again did not
+      see the real code. The build stopped at the first syntax error, so the
+      later errors only appear one by one.
+   Good ideas kept: the four checks themselves (499 stars, Sol first, no
+   quotes, missing file throws).
+
+   Fix [Claude Code fix, reviewed by me]
+   - Removed the invalid using; build the path from AppContext.BaseDirectory.
+     The CSV is already copied to the test output folder (the main project's
+     Copy to Output Directory flows through the project reference).
+   - Use the real constructor (path argument), replace the non-existent
+     IsEmpty with a direct check on the first star, and use Assert.All for the
+     quote check.
+   - 6 tests: 499 stars and 0 skipped rows; first star is Sol (id 0, G2V);
+     no quote characters in any name or spectral type; "Shimu" (written with
+     quotes in the CSV) loads without them; a missing file throws
+     FileNotFoundException from both the constructor and LoadFromCsv.
+   - Result: 18 tests pass in total (12 GetColor + 6 StarCollection),
+     0 failed; build 0 warnings, 0 errors.
+
+
+--------------------------------------------------------------------------------
+ 9. FEATURE 5 - MOVEMENT WITH HELIX TOOLKIT (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-movement (created from main)
+
+ 9.1 Prompt to Gemma (this time with more constraints, "read" still without
+     the slash)
+   "read 3DstarChart/MainWindow.xaml How do I move around or rotate in this
+   WPF 3D scene? I want to use the mouse to rotate and zoom the view of my
+   stars. Use HelixToolkit.Wpf. Replace the Viewport3D with HelixViewport3D
+   and keep the existing StarVisual and light. Keep my existing <Window ...>
+   header and namespace _3DstarChart exactly as they are, and give me only
+   the new <Grid> part. Use only real WPF and HelixToolkit properties. Do not
+   write any C# code yet."
+
+ 9.2 Setup problems (mine)
+   - I was still on main when I installed the package, and the package was not
+     in 3DstarChart.csproj. Claude Code created feature-movement and added
+     HelixToolkit.Wpf 3.1.2 to the main project only (not the tests).
+
+ 9.3 Errors in Gemma's answer
+   1. LookAt, Up, FarClipDistance, NearClipDistance on PerspectiveCamera - not
+      WPF properties. This is the same mistake as in feature 3, even though I
+      told it to use only real properties. The real ones are LookDirection,
+      UpDirection, NearPlaneDistance, FarPlaneDistance.
+   2. The camera was placed as a bare child of HelixViewport3D; it must be
+      set through the Camera property (<helix:HelixViewport3D.Camera>).
+   3. A DirectionalLight placed directly in the viewport; a light must sit
+      inside a ModelVisual3D (same mistake as before).
+   4. IsRotateEnabled - does not exist; the real property is IsRotationEnabled
+      (found by checking the HelixToolkit.Wpf assembly, the build gave MC3072).
+      IsPanEnabled and IsZoomEnabled are real.
+   5. It could not keep the header "exactly as is": HelixViewport3D needs the
+      line xmlns:helix="http://helix-toolkit.org/wpf" in the <Window> header,
+      so one line had to be added.
+   6. The reply was cut off.
+
+ 9.4 Fix [Claude Code fix, reviewed by me]
+   - Added the helix xmlns line; replaced Viewport3D with
+     helix:HelixViewport3D (IsRotationEnabled, IsZoomEnabled, IsPanEnabled,
+     ShowViewCube=False); camera through HelixViewport3D.Camera with
+     LookDirection 0,0,-100 so the view turns around the Sun; StarVisual and
+     the light (inside a ModelVisual3D) kept.
+   - Build: 0 warnings, 0 errors. Tests: 18 passed.
+   - Claude Code started the app and used the mouse wheel and a right-button
+     drag, taking screenshots: the wheel enlarged the stars and the drag
+     turned the view, so the mouse control works. Helix defaults: right-drag
+     rotates, wheel zooms, middle-drag or Shift + right-drag pans.
+
+ Still to do in this feature
+   - Try it myself in Visual Studio (F5) and keep a screenshot.
+   - Commit, push, pull request and merge into main.
+   - Flying (brief step 8): animate the camera towards the Sun.
+
+
+--------------------------------------------------------------------------------
+ 10. FEATURE 6 - FLYING TO THE SUN (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-flying (created from main)
+
+ 10.1 Prompt to Gemma (brief step 8, "Can I animate it towards the Sun without
+      pressing anything?"), with the real names and limits
+   "read 3DstarChart/MainWindow.xaml Can I animate the camera towards the Sun
+   without pressing anything? The camera is the PerspectiveCamera named
+   MainCamera inside the HelixViewport3D named StarViewport. Start at Position
+   0,0,100 and fly it smoothly towards the Sun at 0,0,0 over about 6 seconds.
+   Use only real WPF and HelixToolkit.Wpf members. Give me only the new method
+   for MainWindow.xaml.cs and one line to call it, and use namespace
+   _3DstarChart."
+
+ 10.2 What Gemma did
+   It produced NO answer. Its reply was a long loop of "no, wait, that does not
+   exist" that never reached any code. It also got facts wrong:
+     - it kept saying a Point3D cannot be animated (WPF has Point3DAnimation);
+     - it said ModelVisual3D has no Transform (it does);
+     - it thought PerspectiveCamera might have PositionX/Y/Z (it does not);
+     - it never found HelixToolkit's own animated camera move.
+   Lesson noted for the log: the small local model gets stuck in loops on
+   questions about WPF/Helix members, and it cannot be trusted to know what
+   exists.
+
+ 10.3 What I did instead [Claude Code, reviewed by me]
+   - Checked HelixToolkit.Wpf 3.1.2 directly: CameraHelper.LookAt(camera,
+     target, newLookDirection, newUpDirection, animationTime) exists. This is
+     the animated camera move the lecturer's brief used.
+   - MainWindow.xaml.cs: added a method FlyToSun() that calls it with the Sun
+     at (0,0,0), a look direction of 5 parsecs, and 6000 ms; called once the
+     window has loaded (Loaded event). Constants FlightDurationMilliseconds and
+     FlightEndDistance replace magic numbers (as the brief asks later).
+   - I stop 5 parsecs from the Sun instead of at (0,0,0): flying to the exact
+     centre would put the camera inside the Sun sphere.
+   - The camera ends looking at the Sun, so mouse rotation still turns the
+     view around the Sun.
+
+ 10.4 Result
+   - dotnet build: 0 warnings, 0 errors. Tests: 18 passed.
+   - Claude Code started the app and took screenshots at 2 s, 5 s and 11 s with
+     no mouse input: the chart starts wide, the stars grow as the camera
+     approaches, and it finishes close to the yellow Sun.
+
+ 10.5 Things I noticed (for the next steps, as the brief also does)
+   - All stars get big as the camera approaches. The brief says real stars
+     would stay points of light and only the Sun should grow.
+   - Close up, the spheres show flat facets (8 slices x 6 stacks).
+   - Stars outside the view are still not shown; no star names yet.
+
+ Still to do in this feature
+   - Run it myself in Visual Studio (F5) and keep a screenshot.
+   - Commit, push, pull request and merge into main.
+
+
+--------------------------------------------------------------------------------
+ 11. FEATURE 7 - USE BOTH STAR FILES (IN PROGRESS)
+--------------------------------------------------------------------------------
+ Branch: feature-both-datasets (created from main with my data changes carried
+ over)
+
+ 11.1 What I did
+   - I replaced Data/starchart.csv with a new version and added a second file,
+     Data/bigstarchart.csv, then asked for the app to use both.
+   - No prompt to Gemma this time: I asked Claude Code directly. [Claude Code,
+     reviewed by me]
+
+ 11.2 What the two files contain (Claude Code checked them)
+   - starchart.csv: 499 stars, all with names, now sorted by distance, with no
+     quote marks (the old file had 38 quoted names). Sol first. 2 stars have no
+     spectral type. Distances go up to 100000 parsecs (the quasar 3C 273).
+   - bigstarchart.csv: the 2,000 nearest stars (0 to 20.5 parsecs). Only 88
+     have a name; 1,912 have none; 150 have no spectral type.
+   - Both: every row has 37 columns, no duplicate ids inside a file.
+   - 88 stars are in both files and every compared field is identical, so
+     loading both gives 2,411 distinct stars (matched by HYG id).
+
+ 11.3 Changes
+   - StarCollection.cs: the constructor now takes one or more file paths
+     (params string[]), so the old one-path call still works. New AddFromCsv
+     adds a file's stars to the ones already loaded and skips any star whose id
+     is already there; LoadFromCsv still replaces everything. New property
+     DuplicateRowCount counts the skipped duplicates. Files are read in the
+     order given, so Sol stays first.
+   - 3DstarChart.csproj: copy every Data\*.csv to the output folder (it only
+     copied starchart.csv before).
+   - MainWindow.xaml.cs: loads starchart.csv and bigstarchart.csv together; the
+     file names are constants.
+   - StarCollectionTests.cs rewritten: 11 tests (23 in total with the 12
+     colour tests): each file alone, both together (2,411 stars, 88
+     duplicates, 0 skipped), Sol first, far named stars and near unnamed stars
+     both present, AddFromCsv versus LoadFromCsv, missing file throws. The
+     quote-removal test now builds its own small CSV, because the new
+     starchart.csv no longer has any quotes to test.
+   - README.md updated for the new data.
+
+ 11.4 Result
+   - dotnet build 0 warnings, 0 errors. Tests: 23 passed, 0 failed.
+   - Claude Code started the app and took screenshots during the flight: a
+     dense cloud of mostly red and yellow nearby stars with the far named stars
+     scattered around it, and the flight to the Sun still works.
+
+ 11.5 Things I noticed
+   - 1,912 of the 2,411 stars have no name, so any star labels will need the
+     naming rule from the brief (constellation + order) or a different source.
+   - Stars are still all the same size (0.5 parsec), so the nearby cloud is
+     crowded and close-up spheres are huge; this is the "only the Sun should
+     grow" step still to do.
+   - I also moved the evidence screenshots out of the Screen-Shots folder; the
+     README and log still mention that folder.
+
+ Still to do in this feature
+   - Run it myself in Visual Studio (F5) and keep a screenshot.
+   - Commit, push, pull request and merge into main.

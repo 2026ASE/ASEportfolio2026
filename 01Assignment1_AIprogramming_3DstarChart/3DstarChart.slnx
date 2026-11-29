@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="3DstarChart.Tests/3DstarChart.Tests.csproj" Id="395c81f7-4cde-4838-b8f6-2f6ac4f269b8" />
+  <Project Path="3DstarChart/3DstarChart.csproj" />
+</Solution>
