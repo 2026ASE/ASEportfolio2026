@@ -21,5 +21,15 @@
                 </ModelVisual3D.Content>
             </ModelVisual3D>
         </helix:HelixViewport3D>
+
+        <!-- Display options -->
+        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+            <CheckBox x:Name="ShowNamesCheckBox" Content="Show names" IsChecked="True" Foreground="Cyan"
+                      Checked="Options_Changed" Unchecked="Options_Changed"/>
+            <CheckBox x:Name="HideCatalogueCheckBox" Content="Hide catalogue-numbered stars" IsChecked="False" Foreground="Cyan" Margin="0,4,0,0"
+                      Checked="Options_Changed" Unchecked="Options_Changed"/>
+            <TextBlock Foreground="DarkCyan" Margin="0,8,0,0" FontSize="11"
+                       Text="W/S zoom  A/D pan  Q/E down/up&#10;Arrows look  Shift = faster  Home = reset"/>
+        </StackPanel>
     </Grid>
 </Window>
