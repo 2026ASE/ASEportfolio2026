@@ -27,6 +27,11 @@ namespace _3DstarChart
         private const string NearbyStarsFile = "bigstarchart.csv"; // the 2000 nearest stars
 
         private readonly StarCollection _starChart;
+        private readonly StarChartRenderer _renderer;
+        private readonly CameraController _cameraController;
+
+        // True while a camera flight is animating; the keys are ignored until it ends.
+        private bool _isFlying;
 
         public MainWindow()
         {
@@ -38,11 +43,67 @@ namespace _3DstarChart
                 System.IO.Path.Combine(dataFolder, NamedStarsFile),
                 System.IO.Path.Combine(dataFolder, NearbyStarsFile));
 
-            // Draw the stars. The drawing code lives in StarModelFactory.
-            StarVisual.Content = new StarModelFactory().CreateStarModelGroup(_starChart.GetStars());
+            // Draw the stars and their names. The drawing code lives in StarChartRenderer.
+            _renderer = new StarChartRenderer(_starChart.GetStars(), StarVisual, LabelVisual);
+            _renderer.Refresh();
+            ShowStarCount();
+
+            // Keyboard movement. The camera maths lives in CameraController.
+            _cameraController = new CameraController(MainCamera);
+            PreviewKeyDown += OnPreviewKeyDown;
 
             // Start the flight once the window is on screen.
             Loaded += (sender, e) => FlyToSun();
+        }
+
+        /// <summary>
+        /// Moves the camera for the camera keys, and flies back to the Sun on Home.
+        /// Keys are ignored while a flight is animating.
+        /// </summary>
+        private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_isFlying)
+            {
+                return;
+            }
+
+            if (e.Key == Key.Home)
+            {
+                FlyToSun();
+                e.Handled = true;
+            }
+            else if (_cameraController.HandleKey(e.Key, Keyboard.Modifiers))
+            {
+                // Handled here so the checkboxes do not also react to the arrow keys.
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// Called when a checkbox in the options panel changes: passes the options
+        /// to the renderer and redraws.
+        /// </summary>
+        private void OptionChanged(object sender, RoutedEventArgs e)
+        {
+            // The checkboxes raise this while the window is still being built.
+            if (_renderer == null)
+            {
+                return;
+            }
+
+            _renderer.ShowNames = ShowNamesCheckBox.IsChecked == true;
+            _renderer.ShowCatalogueNames = CatalogueNamesCheckBox.IsChecked == true;
+            _renderer.HideStarsWithoutProperName = HideUnnamedCheckBox.IsChecked == true;
+            _renderer.Refresh();
+            ShowStarCount();
+        }
+
+        /// <summary>
+        /// Shows how many stars are drawn out of the total, e.g. "Showing 499 of 2411 stars".
+        /// </summary>
+        private void ShowStarCount()
+        {
+            StarCountText.Text = $"Showing {_renderer.VisibleStars.Count} of {_starChart.GetStars().Count} stars";
         }
 
         /// <summary>
@@ -58,6 +119,19 @@ namespace _3DstarChart
 
             // Helix animates the camera position and look direction together.
             CameraHelper.LookAt(MainCamera, sun, lookDirection, upDirection, FlightDurationMilliseconds);
+
+            // Ignore the keys until the animation has finished.
+            _isFlying = true;
+            System.Windows.Threading.DispatcherTimer timer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(FlightDurationMilliseconds + 100)
+            };
+            timer.Tick += (sender, e) =>
+            {
+                timer.Stop();
+                _isFlying = false;
+            };
+            timer.Start();
         }
     }
 }
