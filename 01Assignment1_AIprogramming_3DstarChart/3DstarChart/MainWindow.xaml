@@ -16,8 +16,7 @@
             <ModelVisual3D>
                 <ModelVisual3D.Content>
                     <Model3DGroup>
-                        <AmbientLight Color="#A0A0A0"/>
-                        <PointLight Color="White" Position="10,10,10"/>
+                        <AmbientLight Color="White"/>
                     </Model3DGroup>
                 </ModelVisual3D.Content>
             </ModelVisual3D>
