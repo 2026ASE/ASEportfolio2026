@@ -5,12 +5,45 @@ Fill in your details and get them correct, delete this line when done. Correctly
 # Name: [Your Name]
 # Group: [Your Group (look on your timetable)]
 # Course: [Your Course]
+# Tutor: [Your Tutor]
 
 ### [YouTube Demo Link for Assignment1](https://insertYourLinkHere)
 
 ### [YouTube Demo Link for Assignment2](https://insertYourLinkHere)
 
 Feel free to delete any of the information below to tidy up your readme, but do not delete the above information as it is used for marking and do not delete any files in the repo as some are used for building documentation for your assignments.
+
+---
+
+## Assignment 1: AI Programming — 3D Star Chart & Space Simulation
+
+### Choice of AI System and Rationale
+For Component 1, I used an AI coding assistant (**Gemini** via the Antigravity IDE agentic workflow) acting as a junior developer under my direction, while maintaining separate logs for domain knowledge ([AI_domainExpert_log.md](AI_domainExpert_log.md)) and programming prompts, generated code, and critical reviews ([AI_programming_log.md](AI_programming_log.md)).
+
+I chose this setup over unguided "vibe programming" or inline-only autocomplete because:
+- Generating 3D perspective math, HYG astronomical CSV parsing, and interactive simulation code benefits from strong reasoning and multi-file consistency, while still allowing me to inspect, compile, test, and critique every class before committing.
+- Separating domain queries (astronomy coordinate systems, parsecs to light-years, HYG sentinel values, spectral colour mapping, bearing/path angles) from code generation prevents domain misconceptions from leaking silently into C# logic.
+- Every sub-feature is developed on feature branches and verified locally with `.NET 10` builds and tests rather than blindly accepted.
+
+### Environment Setup Instructions
+1. **IDE / Tooling:** Visual Studio 2022/2026 (with the *.NET Desktop Development* workload) or the .NET 10 SDK CLI (`dotnet`).
+2. **Target Framework:** `.NET 10` (`net10.0-windows`, Windows Forms + `System.Numerics` 3D projection engine, zero external NuGet dependencies required for the core application).
+3. **Opening & Running the Project:**
+   - Open `01Assignment1_AIprogramming_3DstarChart/StarChart3D.sln` in Visual Studio and press `F5`, **or**
+   - From a terminal in `01Assignment1_AIprogramming_3DstarChart`:
+     ```powershell
+     dotnet restore StarChart3D.sln
+     dotnet build StarChart3D.sln
+     dotnet run --project StarChart3D/StarChart3D.csproj
+     ```
+
+### Project Overview & Class Structure
+*(To be expanded as Features 1–4 are implemented.)*
+- `01Assignment1_AIprogramming_3DstarChart/StarChart3D/`
+  - `Program.cs` — Application entry point (`STAThread`, WinForms initialization).
+  - `MainForm.cs` — Main application window shell.
+
+---
 
 
 [Details on how to create a project in these repo directories.](https://github.com/LeedsBeckettUniversityASE/ASEresources/blob/main/VisualStudioProjects.md)
