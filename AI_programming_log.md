@@ -209,3 +209,36 @@ public static class CatalogueNameGenerator
 - **Why not just return `star.Bf` directly?** Inspecting the real HYG CSV showed `bf` contains uneven padding (`"61    Cyg"`) and concatenated Flamsteed+Bayer tokens (`"52Tau Cet"`). Preferring structured `Bayer`/`Flamsteed` + `Constellation` produces cleaner labels (`"Tau Cet"`, `"61 Cyg"`), while `NormalizeWhitespace` cleans any fallback `Bf` strings.
 - **Binary Star Name Collisions:** In HYG, both components of 61 Cygni (`id=103879`, `comp=1` and `id=103883`, `comp=2`) share `flam="61"`, `con="Cyg"`. Without checking `Component` and adding a second-pass uniqueness disambiguator in `AssignCatalogueNames`, both stars would display identically as `"61 Cyg"` in lists and 3D labels.
 - **Verification:** `dotnet build --no-restore StarChart3D.sln` succeeded with 0 warnings and 0 errors.
+
+---
+
+### Commit 3 — `StarCollection.cs` & Runtime Data Verification
+
+**Timestamp:** 2026-12-07  
+**Branch:** `feature1-create-star-chart`
+
+#### Prompt 5 — Implement `StarCollection.cs` and Verify Data Loading
+> Create `StarCollection.cs` to read `Data/hyg_stars.csv` into `Star` objects, assign catalogue names via `CatalogueNameGenerator`, support filtering proper-named vs all stars and nearest-star queries, and verify the loaded dataset at runtime.
+
+#### Generated Code (`StarCollection.cs`, `MainForm.cs`, `Program.cs`)
+- `StarCollection.cs` implements:
+  - Constructors (`StarCollection()`, `StarCollection(string csvFilePath)`), `LoadDefault()`, and `LoadFromCsv(string csvFilePath)`.
+  - Header-mapped column lookup (`BuildColumnMap` + `ValidateRequiredColumns`) rather than brittle hardcoded column indices.
+  - RFC-4180 quote-aware CSV line parser (`ParseCsvLine`) and `CultureInfo.InvariantCulture` numeric parsing.
+  - Filtering of unknown-parallax sentinels (`dist >= 99999` or invalid numbers) with `SkippedRowCount` tracking.
+  - `CatalogueNameGenerator.AssignCatalogueNames(_stars)` post-load pass.
+  - Query helpers: `GetStars(bool properNamesOnly)`, `GetNearestStars(Vector3 originLightYears, int count, Star? exclude)`, `FindById(int id)`, `FindByName(string name)`.
+- `Program.cs` adds a `--verify-data` headless check mode to verify loaded counts and sample stars directly from the CLI.
+- `MainForm.cs` loads `StarCollection.LoadDefault()` on startup and displays the loaded star count summary in the window header bar.
+
+#### Engineering Critique & Bugs Avoided
+1. **Brittle Hardcoded Column Indices:** Typical AI-generated CSV parsers hardcode indices such as `values[6]` or `values[12]`. If columns are reordered or a different HYG snapshot is used, the parser silently misreads data. Mapping header column names dynamically via `Dictionary<string, int>` and validating required columns prevents silent corruption.
+2. **Naive `line.Split(',')` Bug:** Star fields or notes containing quoted commas (such as `"Campbell's Hydrogen Star"` or quoted designations) shift all subsequent columns under naive `Split(',')`. Writing a state-machine `ParseCsvLine` handles quotes and escaped `""` safely.
+3. **Locale-Sensitive Parsing Bug:** Calling `double.Parse(s)` without `CultureInfo.InvariantCulture` breaks on European locales where `,` is the decimal separator. All numeric parsing uses `CultureInfo.InvariantCulture`.
+4. **Working Directory vs. `AppContext.BaseDirectory`:** Loading `"Data/hyg_stars.csv"` as a bare relative path fails when launched from a different working directory (e.g., `dotnet run` or a shortcut). Resolving via `Path.Combine(AppContext.BaseDirectory, "Data", "hyg_stars.csv")` avoids `FileNotFoundException`.
+5. **Runtime Verification Output (`dotnet run -- --verify-data`):**
+   - `Loaded stars: 10306 (Proper-named: 461, Skipped: 0)`
+   - `Sol: Sol (G2V, 0.00 ly, mag -26.70)`
+   - `Tau Ceti (unnamed in HYG proper): Tau Cet (G8V, 11.91 ly, mag 3.49)`
+   - `61 Cyg A: 61 Cyg (K5V, 11.37 ly, mag 5.20)` / `61 Cyg B: 61 Cyg B (K7V, 11.41 ly, mag 6.05)`
+   - Nearest 5 stars verified: Proxima Centauri (4.23 ly), Toliman (4.32 ly), Rigil Kentaurus (4.32 ly), Barnard's Star (5.95 ly), Wolf 359 (7.80 ly).
