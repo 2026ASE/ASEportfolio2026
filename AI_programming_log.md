@@ -152,3 +152,60 @@ public sealed class Star
 - **Nullable Catalogue IDs (`int? Hip`, `Hd`, `Hr`):** In `hyg_stars.csv`, nearby red dwarfs like Gl 65A (`id=118079`) have empty `hip`, `hd`, and `hr` columns. Using `int` with `0` as a default would risk colliding or appearing valid; `int?` explicitly models missing catalogue numbers.
 - **Precision (`double` vs `float`):** Kept astronomical coordinates (`X`, `Y`, `Z`, `DistanceParsecs`, `RightAscension`, `Declination`) as `double` to preserve full HYG precision for distance/bearing/path calculations in Feature 3, while exposing `PositionLightYears` as `System.Numerics.Vector3` (`float`) for fast 3D camera projection.
 - **Verification:** `dotnet build --no-restore StarChart3D.sln` succeeded with 0 warnings and 0 errors.
+
+---
+
+### Commit 2 — Catalogue Name Generation (`CatalogueNameGenerator.cs`)
+
+**Timestamp:** 2026-12-07  
+**Branch:** `feature1-create-star-chart`
+
+#### Prompt 4 — Generate Catalogue Names for Unnamed Stars
+> Implement `CatalogueNameGenerator.cs` to generate readable astronomical catalogue designations for stars without proper names, using HYG fields (`Bayer`, `Flamsteed`, `Constellation`, `Bf`, `Gl`, `Hip`, `Hd`, `Hr`, `Id`) and preventing duplicate names in binary systems.
+
+#### Generated Code (`CatalogueNameGenerator.cs`)
+```csharp
+public static class CatalogueNameGenerator
+{
+    public static string Generate(Star star)
+    {
+        ArgumentNullException.ThrowIfNull(star);
+
+        string componentSuffix = star.Component is >= 2 and <= 26
+            ? $" {(char)('A' + star.Component - 1)}"
+            : string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(star.Constellation))
+        {
+            if (!string.IsNullOrWhiteSpace(star.Bayer))
+                return $"{star.Bayer.Trim()} {star.Constellation.Trim()}{componentSuffix}";
+
+            if (!string.IsNullOrWhiteSpace(star.Flamsteed))
+                return $"{star.Flamsteed.Trim()} {star.Constellation.Trim()}{componentSuffix}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(star.Bf))
+        {
+            string normalizedBf = NormalizeWhitespace(star.Bf);
+            return string.IsNullOrEmpty(componentSuffix) || normalizedBf.EndsWith(componentSuffix.Trim(), StringComparison.Ordinal)
+                ? normalizedBf
+                : $"{normalizedBf}{componentSuffix}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(star.Gl))
+            return NormalizeWhitespace(star.Gl);
+
+        if (star.Hip.HasValue) return $"HIP {star.Hip.Value}";
+        if (star.Hd.HasValue)  return $"HD {star.Hd.Value}";
+        if (star.Hr.HasValue)  return $"HR {star.Hr.Value}";
+
+        return $"HYG {star.Id}";
+    }
+}
+```
+*(Also includes `AssignCatalogueNames(IEnumerable<Star>)` to detect and disambiguate any duplicate generated designations using `HIP` or `HYG` IDs.)*
+
+#### Engineering Critique & Decisions
+- **Why not just return `star.Bf` directly?** Inspecting the real HYG CSV showed `bf` contains uneven padding (`"61    Cyg"`) and concatenated Flamsteed+Bayer tokens (`"52Tau Cet"`). Preferring structured `Bayer`/`Flamsteed` + `Constellation` produces cleaner labels (`"Tau Cet"`, `"61 Cyg"`), while `NormalizeWhitespace` cleans any fallback `Bf` strings.
+- **Binary Star Name Collisions:** In HYG, both components of 61 Cygni (`id=103879`, `comp=1` and `id=103883`, `comp=2`) share `flam="61"`, `con="Cyg"`. Without checking `Component` and adding a second-pass uniqueness disambiguator in `AssignCatalogueNames`, both stars would display identically as `"61 Cyg"` in lists and 3D labels.
+- **Verification:** `dotnet build --no-restore StarChart3D.sln` succeeded with 0 warnings and 0 errors.
