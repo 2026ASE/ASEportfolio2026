@@ -83,3 +83,72 @@ public class MainForm : Form
 - **DocFX Compatibility:** Enabled `<GenerateDocumentationFile>true</GenerateDocumentationFile>` and XML doc comments on `Program` and `MainForm` immediately so there are no missing-XML-doc surprises when DocFX builds from `docfx.json`.
 - **Environment Build Issue:** Running `dotnet build` inside a restricted environment failed during automatic NuGet restore due to `NuGet.Config` read permissions under `AppData\Roaming\NuGet`. Running `dotnet restore` once followed by `dotnet build --no-restore` resolved this cleanly with 0 warnings and 0 errors.
 - **Template Preservation:** Kept `.gitkeep` and the placeholder lines in `README.md` (`Name`, `Group`, `Course`, `Tutor`, YouTube links) intact so personal details can be filled in prior to final submission without breaking any template requirements.
+
+---
+
+## Feature 1 — The Star Chart (`feature1-create-star-chart`)
+
+### Commit 1 — Curated HYG Dataset & `Star.cs` Data Model
+
+**Timestamp:** 2026-12-07  
+**Branch:** `feature1-create-star-chart`
+
+#### Prompt 3 — Curate Local HYG Star CSV & Create `Star.cs`
+> Create a local CSV dataset from `hygdata_v41.csv` containing at least 2,000 real stars (excluding unknown-distance `100000` pc sentinels) configured to copy to the build output directory, and write `Star.cs` in C# to represent all relevant star fields, catalogue identifiers, and both parsec and light-year 3D coordinates.
+
+#### Generated Code (`Star.cs` & `.csproj` update)
+Added `Data/hyg_stars.csv` (10,306 stars, 2.86 MB) with `<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>` in `StarChart3D.csproj`, and created `Star.cs`:
+
+```csharp
+using System.Numerics;
+
+namespace StarChart3D;
+
+public sealed class Star
+{
+    public const double ParsecsToLightYears = 3.26156;
+
+    public int Id { get; init; }
+    public int? Hip { get; init; }
+    public int? Hd { get; init; }
+    public int? Hr { get; init; }
+    public string Gl { get; init; } = string.Empty;
+    public string Bf { get; init; } = string.Empty;
+    public string ProperName { get; init; } = string.Empty;
+    public string CatalogueName { get; set; } = string.Empty;
+
+    public bool HasProperName => !string.IsNullOrWhiteSpace(ProperName);
+
+    public string DisplayName => HasProperName
+        ? ProperName
+        : (!string.IsNullOrWhiteSpace(CatalogueName) ? CatalogueName : $"HYG {Id}");
+
+    public double RightAscension { get; init; }
+    public double Declination { get; init; }
+    public double DistanceParsecs { get; init; }
+    public double DistanceLightYears => DistanceParsecs * ParsecsToLightYears;
+    public double X { get; init; }
+    public double Y { get; init; }
+    public double Z { get; init; }
+
+    public Vector3 PositionLightYears => new(
+        (float)(X * ParsecsToLightYears),
+        (float)(Y * ParsecsToLightYears),
+        (float)(Z * ParsecsToLightYears));
+
+    public double Magnitude { get; init; }
+    public double AbsoluteMagnitude { get; init; }
+    public string SpectralClass { get; init; } = string.Empty;
+    public double? ColorIndex { get; init; }
+    public string Bayer { get; init; } = string.Empty;
+    public string Flamsteed { get; init; } = string.Empty;
+    public string Constellation { get; init; } = string.Empty;
+    public int Component { get; init; } = 1;
+}
+```
+
+#### Engineering Critique & Decisions
+- **Separating `ProperName`, `CatalogueName`, and `HasProperName`:** A common AI mistake is overwriting `Name` directly with the generated catalogue name during CSV loading. If you overwrite `ProperName`, Feature 2's requirement to *"filter stars without proper name"* becomes impossible to implement reliably. Keeping `ProperName` immutable (`init`) and computing `HasProperName` solely from `ProperName` preserves filtering accuracy.
+- **Nullable Catalogue IDs (`int? Hip`, `Hd`, `Hr`):** In `hyg_stars.csv`, nearby red dwarfs like Gl 65A (`id=118079`) have empty `hip`, `hd`, and `hr` columns. Using `int` with `0` as a default would risk colliding or appearing valid; `int?` explicitly models missing catalogue numbers.
+- **Precision (`double` vs `float`):** Kept astronomical coordinates (`X`, `Y`, `Z`, `DistanceParsecs`, `RightAscension`, `Declination`) as `double` to preserve full HYG precision for distance/bearing/path calculations in Feature 3, while exposing `PositionLightYears` as `System.Numerics.Vector3` (`float`) for fast 3D camera projection.
+- **Verification:** `dotnet build --no-restore StarChart3D.sln` succeeded with 0 warnings and 0 errors.
