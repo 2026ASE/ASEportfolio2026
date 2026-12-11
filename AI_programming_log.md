@@ -221,15 +221,194 @@ public static class CatalogueNameGenerator
 > Create `StarCollection.cs` to read `Data/hyg_stars.csv` into `Star` objects, assign catalogue names via `CatalogueNameGenerator`, support filtering proper-named vs all stars and nearest-star queries, and verify the loaded dataset at runtime.
 
 #### Generated Code (`StarCollection.cs`, `MainForm.cs`, `Program.cs`)
-- `StarCollection.cs` implements:
-  - Constructors (`StarCollection()`, `StarCollection(string csvFilePath)`), `LoadDefault()`, and `LoadFromCsv(string csvFilePath)`.
-  - Header-mapped column lookup (`BuildColumnMap` + `ValidateRequiredColumns`) rather than brittle hardcoded column indices.
-  - RFC-4180 quote-aware CSV line parser (`ParseCsvLine`) and `CultureInfo.InvariantCulture` numeric parsing.
-  - Filtering of unknown-parallax sentinels (`dist >= 99999` or invalid numbers) with `SkippedRowCount` tracking.
-  - `CatalogueNameGenerator.AssignCatalogueNames(_stars)` post-load pass.
-  - Query helpers: `GetStars(bool properNamesOnly)`, `GetNearestStars(Vector3 originLightYears, int count, Star? exclude)`, `FindById(int id)`, `FindByName(string name)`.
-- `Program.cs` adds a `--verify-data` headless check mode to verify loaded counts and sample stars directly from the CLI.
-- `MainForm.cs` loads `StarCollection.LoadDefault()` on startup and displays the loaded star count summary in the window header bar.
+
+```csharp
+// StarCollection.cs
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+
+namespace StarChart3D;
+
+public sealed class StarCollection
+{
+    private const double UnknownParallaxSentinelParsecs = 99999.0;
+    private readonly List<Star> _stars = [];
+
+    public StarCollection() { }
+
+    public StarCollection(string csvFilePath)
+    {
+        LoadFromCsv(csvFilePath);
+    }
+
+    public IReadOnlyList<Star> Stars => _stars;
+    public int Count => _stars.Count;
+    public int ProperNamedCount => _stars.Count(s => s.HasProperName);
+    public int SkippedRowCount { get; private set; }
+
+    public static string DefaultDataPath => Path.Combine(AppContext.BaseDirectory, "Data", "hyg_stars.csv");
+    public static StarCollection LoadDefault() => new(DefaultDataPath);
+
+    public void LoadFromCsv(string csvFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(csvFilePath) || !File.Exists(csvFilePath))
+            throw new FileNotFoundException("Star dataset CSV file was not found.", csvFilePath);
+
+        _stars.Clear();
+        SkippedRowCount = 0;
+
+        using var reader = new StreamReader(csvFilePath, Encoding.UTF8);
+        string? headerLine = reader.ReadLine();
+        if (string.IsNullOrWhiteSpace(headerLine))
+            throw new FormatException("Star dataset CSV file is empty or missing a header row.");
+
+        Dictionary<string, int> columns = BuildColumnMap(ParseCsvLine(headerLine));
+        ValidateRequiredColumns(columns);
+
+        while (reader.ReadLine() is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+
+            List<string> fields = ParseCsvLine(line);
+            if (!TryParseStar(fields, columns, out Star? star) || star is null)
+            {
+                SkippedRowCount++;
+                continue;
+            }
+
+            _stars.Add(star);
+        }
+
+        CatalogueNameGenerator.AssignCatalogueNames(_stars);
+    }
+
+    public IEnumerable<Star> GetStars(bool properNamesOnly = false) =>
+        properNamesOnly ? _stars.Where(s => s.HasProperName) : _stars;
+
+    public IReadOnlyList<Star> GetNearestStars(Vector3 originLightYears, int count, Star? exclude = null)
+    {
+        if (count <= 0) return Array.Empty<Star>();
+
+        return _stars
+            .Where(s => !ReferenceEquals(s, exclude))
+            .OrderBy(s => Vector3.DistanceSquared(originLightYears, s.PositionLightYears))
+            .Take(count)
+            .ToList();
+    }
+
+    public Star? FindById(int id) => _stars.FirstOrDefault(s => s.Id == id);
+
+    public Star? FindByName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        string trimmed = name.Trim();
+        return _stars.FirstOrDefault(s =>
+            s.ProperName.Equals(trimmed, StringComparison.OrdinalIgnoreCase) ||
+            s.CatalogueName.Equals(trimmed, StringComparison.OrdinalIgnoreCase) ||
+            s.DisplayName.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static Dictionary<string, int> BuildColumnMap(List<string> headers)
+    {
+        var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < headers.Count; i++)
+        {
+            string key = headers[i].Trim();
+            if (!string.IsNullOrEmpty(key) && !map.ContainsKey(key))
+                map[key] = i;
+        }
+        return map;
+    }
+
+    private static void ValidateRequiredColumns(Dictionary<string, int> columns)
+    {
+        string[] required = ["id", "proper", "ra", "dec", "dist", "mag", "spect", "x", "y", "z"];
+        foreach (string col in required)
+        {
+            if (!columns.ContainsKey(col))
+                throw new FormatException($"Required HYG column '{col}' was not found in CSV header.");
+        }
+    }
+
+    private static bool TryParseStar(List<string> fields, Dictionary<string, int> columns, out Star? star)
+    {
+        star = null;
+        if (!TryGetInt(fields, columns, "id", out int id) ||
+            !TryGetDouble(fields, columns, "ra", out double ra) ||
+            !TryGetDouble(fields, columns, "dec", out double dec) ||
+            !TryGetDouble(fields, columns, "dist", out double dist) ||
+            !TryGetDouble(fields, columns, "x", out double x) ||
+            !TryGetDouble(fields, columns, "y", out double y) ||
+            !TryGetDouble(fields, columns, "z", out double z) ||
+            !TryGetDouble(fields, columns, "mag", out double mag))
+        {
+            return false;
+        }
+
+        if (dist < 0 || dist >= UnknownParallaxSentinelParsecs || double.IsNaN(dist) || double.IsInfinity(dist))
+            return false;
+
+        TryGetDouble(fields, columns, "absmag", out double absMag);
+        int comp = TryGetInt(fields, columns, "comp", out int parsedComp) && parsedComp > 0 ? parsedComp : 1;
+
+        star = new Star
+        {
+            Id = id,
+            Hip = TryGetNullableInt(fields, columns, "hip"),
+            Hd = TryGetNullableInt(fields, columns, "hd"),
+            Hr = TryGetNullableInt(fields, columns, "hr"),
+            Gl = GetString(fields, columns, "gl"),
+            Bf = GetString(fields, columns, "bf"),
+            ProperName = GetString(fields, columns, "proper"),
+            RightAscension = ra,
+            Declination = dec,
+            DistanceParsecs = dist,
+            X = x,
+            Y = y,
+            Z = z,
+            Magnitude = mag,
+            AbsoluteMagnitude = absMag,
+            SpectralClass = GetString(fields, columns, "spect"),
+            ColorIndex = TryGetNullableDouble(fields, columns, "ci"),
+            Bayer = GetString(fields, columns, "bayer"),
+            Flamsteed = GetString(fields, columns, "flam"),
+            Constellation = GetString(fields, columns, "con"),
+            Component = comp
+        };
+        return true;
+    }
+
+    private static List<string> ParseCsvLine(string line)
+    {
+        var result = new List<string>();
+        var current = new StringBuilder();
+        bool inQuotes = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (inQuotes)
+            {
+                if (c == '"')
+                {
+                    if (i + 1 < line.Length && line[i + 1] == '"') { current.Append('"'); i++; }
+                    else inQuotes = false;
+                }
+                else current.Append(c);
+            }
+            else if (c == '"') inQuotes = true;
+            else if (c == ',') { result.Add(current.ToString()); current.Clear(); }
+            else current.Append(c);
+        }
+
+        result.Add(current.ToString());
+        return result;
+    }
+}
+```
+
+*(Also updated `MainForm.cs` to load `StarCollection.LoadDefault()` and display the loaded star count in the top status bar—with 3D star rendering deferred to Feature 2—and added `--verify-data` in `Program.cs` for headless CLI verification.)*
 
 #### Engineering Critique & Bugs Avoided
 1. **Brittle Hardcoded Column Indices:** Typical AI-generated CSV parsers hardcode indices such as `values[6]` or `values[12]`. If columns are reordered or a different HYG snapshot is used, the parser silently misreads data. Mapping header column names dynamically via `Dictionary<string, int>` and validating required columns prevents silent corruption.
